@@ -139,7 +139,7 @@ export default function Registrarse({ abierto = true, alCerrar }) {
         </div>
         <div className="campo">
           <label htmlFor="reg_password">Contraseña</label>
-          <input type="password" id="reg_password" name="password" value={formData.password} onChange={handleChange} placeholder="Mínimo 8 caracteres" autoComplete="new-password" required />
+          <input type="password" id="reg_password" name="password" value={formData.password} onChange={handleChange} placeholder="Mínimo 12 caracteres" autoComplete="new-password" required />
         </div>
         <button type="submit" className="btn-primario btn-primario--full" disabled={cargando}>
           {cargando ? "Creando cuenta…" : "Registrarse"}

@@ -80,7 +80,7 @@ export default function ModalPerfilCliente({ abierto, alCerrar }) {
     <div className={`kr-modal modal--pedidos ${abierto ? "activo" : ""}`}>
       <div className="modal-pedidos__header">
         <div className="d-flex align-items-center gap-2">
-          <span style={{ fontSize: "1.2rem" }}>👤</span>
+          <span className="text-white" style={{ fontSize: "1.2rem" }}><i class="bi bi-person-fill-gear"></i></span>
           <h2
             className="text-white m-0 fs-5"
             style={{ fontFamily: "var(--fuente-texto)", fontWeight: 600 }}
