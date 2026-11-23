@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import "../../assets/css/D_garantia-cliente.css";
 import logoImg from "../../assets/img/logo.png";
-import { supabase } from "../../api/supabase";
+import { db } from "../../api/db";
 import { useAuth } from "../../context/AuthContext";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
 
@@ -95,19 +95,11 @@ export default function D_garantiasCliente() {
   const { usuario, perfil } = useAuth();
 
   // Conexiones en tiempo real Supabase (Rutas intactas del Archivo A)
-  // Ya no hay RLS por usuario (la sesión es de FastAPI): cada cliente pide solo lo suyo.
   const { datos: garantias, cargando, error } = useRealtimeTable("garantias", {
     orderBy: "fecha",
     ascending: false,
-    filtroColumna: "cliente_id",
-    filtroValor: usuario?.id,
   });
-  const { datos: pedidos } = useRealtimeTable("ordenes_compra", {
-    orderBy: "fecha",
-    ascending: false,
-    filtroColumna: "cliente_id",
-    filtroValor: usuario?.id,
-  });
+  const { datos: pedidos } = useRealtimeTable("ordenes_compra", { orderBy: "fecha", ascending: false });
 
   // Filtros y búsquedas
   const [filtro, setFiltro] = useState("todos");
@@ -197,7 +189,8 @@ export default function D_garantiasCliente() {
     };
 
     try {
-      const { error: errorInsert } = await supabase.from("garantias").insert({
+      // API: POST /garantias  ->  backend/app/api/v1/garantias.py
+      const { error: errorInsert } = await db.from("garantias").insert({
         orden_id: pedidoSel.id,
         numero_orden: pedidoSel.codigo || `ORD-${pedidoSel.id}`,
         cliente_id: usuario?.id,
@@ -273,7 +266,8 @@ export default function D_garantiasCliente() {
     ];
 
     try {
-      const { error: errorUpdate } = await supabase
+      // API: PATCH /garantias/{id}  ->  backend/app/api/v1/garantias.py
+      const { error: errorUpdate } = await db
         .from("garantias")
         .update({
           motivo,
@@ -334,7 +328,8 @@ export default function D_garantiasCliente() {
       ];
 
       try {
-        const { error: errorPatch } = await supabase
+        // API: PATCH /garantias/{id}  ->  backend/app/api/v1/garantias.py
+        const { error: errorPatch } = await db
           .from("garantias")
           .update({
             estado: "cancelada",

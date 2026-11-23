@@ -15,7 +15,7 @@ import Login from '../auth/login';
 import Registrarse from '../auth/Registrarse';
 import Swal from 'sweetalert2';
 import { useAuth } from '../../context/AuthContext';
-import { supabase } from '../../api/supabase';
+import { db } from '../../api/db';
 import { useRealtimeTable } from '../../hooks/useRealtimeTable';
 import ModalPerfilCliente from '../../components/ModalPerfilCliente';
 
@@ -231,7 +231,8 @@ export default function M_index() {
     let activo = true;
     const cargar = async () => {
       setCargandoPedidos(true);
-      const { data } = await supabase
+      // API: GET /ordenes-compra  ->  backend/app/api/v1/ordenes.py
+      const { data } = await db
         .from("ordenes_compra")
         .select("*")
         .eq("cliente_id", usuario.id)
@@ -243,18 +244,12 @@ export default function M_index() {
     };
     cargar();
 
-    const canal = supabase
-      .channel(`modal-pedidos-${usuario.id}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "ordenes_compra", filter: `cliente_id=eq.${usuario.id}` },
-        cargar
-      )
-      .subscribe();
+    // Se actualiza solo mientras el modal está abierto (cada 15 s).
+    const temporizador = setInterval(cargar, 15000);
 
     return () => {
       activo = false;
-      supabase.removeChannel(canal);
+      clearInterval(temporizador);
     };
   }, [modalPedidosAbierto, usuario?.id]);
 
@@ -476,12 +471,12 @@ export default function M_index() {
         estado: "pendiente",
       }));
 
-      const { error } = await supabase.from("ordenes_compra").insert(filas);
+      // API: POST /ordenes-compra  ->  backend/app/api/v1/ordenes.py
+      const { error } = await db.from("ordenes_compra").insert(filas);
       if (error) throw error;
 
       // La salida de material (descuento de stock + fila en "movimientos")
-      // la registra la base de datos con un trigger sobre "ordenes_compra"
-      // (ver salida-automatica.sql).
+      // la registra el backend en la misma transacción que crea el pedido.
       setCarrito([]);
       setCarritoAbierto(false);
       Swal.fire({

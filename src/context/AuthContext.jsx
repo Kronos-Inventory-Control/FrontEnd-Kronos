@@ -6,9 +6,8 @@ import {
   obtenerToken,
   registrarAlSesionInvalida,
 } from "../api/client";
-import { loginApi, logoutApi, perfilApi } from "../api/authApi";
+import { loginApi, logoutApi, perfilApi, registrarApi } from "../api/authApi";
 import { rolDesdeId } from "../api/roles";
-import { fijarUsuarioActual } from "../api/db/compat";
 
 const AuthContext = createContext(undefined);
 
@@ -49,7 +48,6 @@ export function AuthProvider({ children }) {
   const [cargandoSesion, setCargandoSesion] = useState(true);
 
   const limpiarSesion = () => {
-    fijarUsuarioActual(null);
     borrarToken();
     setUsuario(null);
     setPerfil(null);
@@ -57,8 +55,6 @@ export function AuthProvider({ children }) {
 
   const aplicarPerfil = (me) => {
     const sesionConstruida = construirSesion(me);
-    // Supabase ya no sabe quién inició sesión (la sesión vive en FastAPI): se lo informamos.
-    fijarUsuarioActual(sesionConstruida.usuario.identificacion);
     setUsuario(sesionConstruida.usuario);
     setPerfil(sesionConstruida.perfil);
     return sesionConstruida;
@@ -71,7 +67,6 @@ export function AuthProvider({ children }) {
     // limpiamos la sesión: ProtectedRoute se encarga de mandar a "/".
     registrarAlSesionInvalida(() => {
       if (!activo) return;
-      fijarUsuarioActual(null);
       setUsuario(null);
       setPerfil(null);
       Swal.fire({
@@ -131,11 +126,10 @@ export function AuthProvider({ children }) {
     }
   };
 
-  // El registro de clientes todavía no existe en el backend (siguiente fase).
-  const registrarse = async () => {
-    throw new Error(
-      "El registro de nuevos clientes aún no está disponible con el nuevo servidor. Estará en la siguiente fase."
-    );
+  // Registro de clientes: POST /auth/register (rol CLIENTE). No inicia sesión
+  // automáticamente: después de registrarse la persona entra por el login.
+  const registrarse = async (datos) => {
+    await registrarApi(datos);
   };
 
   const cerrarSesion = async () => {

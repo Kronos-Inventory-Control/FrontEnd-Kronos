@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import Swal from "sweetalert2";
 import "../../assets/css/S_reportes.css";
-import { supabase } from "../../api/supabase";
+import { db } from "../../api/db";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
 import { useCategorias } from "../../hooks/useCategorias";
 
@@ -547,10 +547,11 @@ function S_reportes() {
         valor_total: reporte.valorTotal,
       };
 
-      let resultado = await supabase.from("reportes_generados").insert({ ...base, ...extra });
+      // API: POST /reportes  ->  backend/app/api/v1/reportes.py
+      let resultado = await db.from("reportes_generados").insert({ ...base, ...extra });
       // Si aún no corriste el SQL de columnas nuevas, guarda lo básico igual
       if (resultado.error && /filtros|valor_total/i.test(resultado.error.message)) {
-        resultado = await supabase.from("reportes_generados").insert(base);
+        resultado = await db.from("reportes_generados").insert(base);
       }
       if (resultado.error) throw resultado.error;
 
@@ -621,7 +622,8 @@ function S_reportes() {
     }).then(async (resultado) => {
       if (!resultado.isConfirmed) return;
       try {
-        const { error } = await supabase.from("reportes_generados").delete().eq("id", id);
+        // API: DELETE /reportes/{id}  ->  backend/app/api/v1/reportes.py
+        const { error } = await db.from("reportes_generados").delete().eq("id", id);
         if (error) throw error;
         Swal.fire({ icon: "success", title: "Eliminado", text: "El reporte ha sido borrado con éxito.", confirmButtonColor: "#37ac1d" });
       } catch (error) {

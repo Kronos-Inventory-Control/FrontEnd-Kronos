@@ -1,6 +1,3 @@
--- ⚠ OBSOLETO: pertenece al esquema anterior de Supabase (productos, ordenes_compra, ...).
--- NO lo ejecutes: crearía tablas viejas. Usa SUPABASE_PARCHE_KRONOS.sql.
-
 -- ============================================================
 -- ELIMINAR CATEGORÍA DE FORMA ATÓMICA
 -- Correr completo en Supabase > SQL Editor (se puede repetir sin problema).

@@ -3,13 +3,13 @@ import { Modal } from "bootstrap";
 import Swal from "sweetalert2";
 import "../../assets/css/E_panel-jefe.css";
 import logo from "../../assets/img/logo.png";
-import { supabase } from "../../api/supabase";
+import { db } from "../../api/db";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
 
 /**
  * Panel de Control del jefe — ahora conectado a Supabase en tiempo real.
  *
- * Tablas usadas (ver documentación de esquema en src/api/supabase.js):
+ * Tablas usadas (endpoints del backend, ver src/api/db.js):
  *   productos    -> KPIs, Alertas de Stock, Reporte de Críticos, Umbrales
  *   movimientos  -> Historial de Movimientos
  *   reportes_generados -> se inserta un registro cada vez que se exporta
@@ -114,7 +114,8 @@ function E_panel() {
 
     setExportando(true);
     try {
-      const { error } = await supabase.from("reportes_generados").insert({
+      // API: POST /reportes  ->  backend/app/api/v1/reportes.py
+      const { error } = await db.from("reportes_generados").insert({
         tipo: "Materiales Críticos",
         categoria: formato,
         cantidad: alertasStock.length,
@@ -151,7 +152,8 @@ function E_panel() {
 
     setGuardandoUmbral(true);
     try {
-      const { error } = await supabase
+      // API: PATCH /productos/{id}  ->  backend/app/api/v1/catalogo.py
+      const { error } = await db
         .from("productos")
         .update({ umbral_minimo: Number(limite) })
         .eq("id", productoAlertaId);

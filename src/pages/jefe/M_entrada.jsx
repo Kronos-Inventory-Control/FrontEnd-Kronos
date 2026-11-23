@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import Swal from "sweetalert2";
 import "../../assets/css/M_entradas.css";
-import { supabase } from "../../api/supabase";
+import { db } from "../../api/db";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
 import { useAuth } from "../../context/AuthContext";
 import { useCategorias } from "../../hooks/useCategorias";
@@ -138,30 +138,32 @@ function M_entrada() {
       let productoId = productoExistente?.id;
 
       if (productoExistente) {
-        const cambios = { stock_actual: (productoExistente.stock_actual || 0) + cantidad };
+        // El stock lo suma el movimiento de entrada (el backend lo hace atómico).
+        const cambios = {};
         // Solo se actualiza lo que el usuario realmente indicó y cambió.
         if (precio !== null && precio !== Number(productoExistente.precio)) cambios.precio = precio;
         if (ubicacion && ubicacion !== (productoExistente.ubicacion || "")) cambios.ubicacion = ubicacion;
 
-        const { error } = await supabase
-          .from("productos")
-          .update(cambios)
-          .eq("id", productoExistente.id);
-        if (error) throw error;
+        if (Object.keys(cambios).length > 0) {
+          // API: PATCH /productos/{id}  ->  backend/app/api/v1/catalogo.py
+          const { error } = await db
+            .from("productos")
+            .update(cambios)
+            .eq("id", productoExistente.id);
+          if (error) throw error;
+        }
       } else {
-        const { data, error } = await supabase
+        // API: POST /productos  ->  backend/app/api/v1/catalogo.py
+        const { data, error } = await db
           .from("productos")
           .insert({
             nombre: form.nombre.trim(),
             categoria: form.categoria,
-            stock_actual: cantidad,
+            stock_actual: 0, // lo suma el movimiento de entrada
             umbral_minimo: 5,
             ubicacion,
             precio,
             codigo: form.modelo || null,
-            modelo: form.modelo || "",
-            marca: form.marca || "",
-            unidad: form.unidad || "",
           })
           .select()
           .single();
@@ -176,7 +178,8 @@ function M_entrada() {
       if (ubicacion) detalles.push(`Ubicación: ${ubicacion}`);
 
       const responsable = perfil?.nombre || usuario?.email || "Jefe";
-      const { error: errorMovimiento } = await supabase.from("movimientos").insert({
+      // API: POST /movimientos  ->  backend/app/api/v1/movimientos.py
+      const { error: errorMovimiento } = await db.from("movimientos").insert({
         producto_id: productoId,
         tipo: "entrada",
         cantidad,

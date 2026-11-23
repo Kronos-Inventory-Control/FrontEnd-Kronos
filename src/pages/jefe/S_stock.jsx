@@ -2,8 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import "../../assets/css/S_stock.css";
 import logo from "../../assets/img/logo.png";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
-// AJUSTA esta importación según cómo exportes el cliente en src/api/supabase.js
-import { supabase } from "../../api/supabase";
+import { db } from "../../api/db";
 
 /**
  * Gestión de Inventario · Stock (tiempo real con Supabase)
@@ -296,7 +295,8 @@ function S_stock() {
     }
 
     setGuardandoCat(true);
-    const { data, error: errorInsert } = await supabase
+    // API: POST /categorias  ->  backend/app/api/v1/catalogo.py
+    const { data, error: errorInsert } = await db
       .from("categorias")
       .insert({
         nombre,
@@ -337,48 +337,18 @@ function S_stock() {
     setEliminandoCategoria(true);
 
     // Los productos de esta categoría pasan a "Sin categoría" y la categoría se
-    // borra en UNA sola transacción: la función eliminar_categoria de Supabase
-    // (ver eliminar-categoria-atomica.sql) hace ambas cosas o ninguna.
+    // borra en UNA sola transacción: el endpoint del backend hace ambas cosas o ninguna.
     const idsAfectados = productos
       .filter((p) => normalizar(p.categoria || SIN_CATEGORIA) === categoria.clave)
       .map((p) => p.id);
 
-    const { error: errorRpc } = await supabase.rpc("eliminar_categoria", {
+    // API: POST /categorias/eliminar  ->  backend/app/api/v1/catalogo.py (eliminar_categoria)
+    const { error: errorRpc } = await db.rpc("eliminar_categoria", {
       p_categoria_id: categoria.id != null ? String(categoria.id) : null,
       p_producto_ids: idsAfectados,
     });
 
-    // Si la función aún no existe en Supabase (PGRST202), no se bloquea al
-    // usuario: se elimina en dos pasos, como antes.
-    if (errorRpc && errorRpc.code === "PGRST202") {
-      if (idsAfectados.length > 0) {
-        const { error: errorMover } = await supabase
-          .from("productos")
-          .update({ categoria: SIN_CATEGORIA })
-          .in("id", idsAfectados);
-        if (errorMover) {
-          setEliminandoCategoria(false);
-          setErrorEliminarCategoria(`No se pudieron reasignar los productos: ${errorMover.message}`);
-          return;
-        }
-      }
-      if (categoria.id) {
-        const { data: borradas, error: errorDelete } = await supabase
-          .from("categorias")
-          .delete()
-          .eq("id", categoria.id)
-          .select();
-        if (errorDelete || !borradas || borradas.length === 0) {
-          setEliminandoCategoria(false);
-          setErrorEliminarCategoria(
-            errorDelete
-              ? `No se pudo eliminar: ${errorDelete.message}`
-              : "Supabase no borró nada. Revisa que exista una política (RLS) de DELETE en la tabla categorias."
-          );
-          return;
-        }
-      }
-    } else if (errorRpc) {
+    if (errorRpc) {
       setEliminandoCategoria(false);
       setErrorEliminarCategoria(
         `No se pudo eliminar la categoría (no se hizo ningún cambio): ${errorRpc.message}`
@@ -442,7 +412,8 @@ function S_stock() {
     }
 
     setGuardando(true);
-    const { error: errorUpdate } = await supabase
+    // API: PATCH /productos/{id}  ->  backend/app/api/v1/catalogo.py
+    const { error: errorUpdate } = await db
       .from("productos")
       .update({
         codigo: form.codigo.trim(),
@@ -477,7 +448,8 @@ function S_stock() {
 
     setErrorEliminarProducto("");
     setEliminandoProducto(true);
-    const { data: borrados, error: errorDelete } = await supabase
+    // API: DELETE /productos/{id}  ->  backend/app/api/v1/catalogo.py
+    const { data: borrados, error: errorDelete } = await db
       .from("productos")
       .delete()
       .eq("id", fila.id)

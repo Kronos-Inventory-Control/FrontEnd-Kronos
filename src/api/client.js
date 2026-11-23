@@ -1,7 +1,7 @@
 /**
  * Cliente HTTP único hacia el backend FastAPI de Kronos.
  *
- * Reemplaza a supabase.js para todo lo que ya migró al backend propio.
+ * Cliente HTTP del backend propio (FastAPI + MySQL).
  * Se encarga de:
  *   1. La URL base (VITE_API_URL en el .env.local).
  *   2. Enviar el JWT en la cabecera "Authorization: Bearer <token>".
@@ -71,7 +71,14 @@ export class ApiError extends Error {
 
 function extraerMensaje(estado, cuerpo) {
   if (estado === 422) {
-    return "Los datos enviados no son válidos. Revisa el formato del correo y la contraseña.";
+    // FastAPI devuelve una lista de errores: se muestra el primero, legible.
+    const primero = Array.isArray(cuerpo?.detail) ? cuerpo.detail[0] : null;
+    if (primero?.msg) {
+      const campo = Array.isArray(primero.loc) ? primero.loc[primero.loc.length - 1] : "";
+      const esNumero = typeof campo === "number";
+      return `Dato no válido${campo && !esNumero ? ` en «${campo}»` : ""}: ${primero.msg}.`;
+    }
+    return "Los datos enviados no son válidos. Revísalos e inténtalo de nuevo.";
   }
   if (cuerpo && typeof cuerpo.detail === "string") {
     return cuerpo.detail;

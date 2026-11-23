@@ -3,7 +3,7 @@ import { Modal } from "bootstrap";
 import Swal from "sweetalert2";
 import "../../assets/css/A_materiales-ordenes-jefe.css";
 import logo from "../../assets/img/logo.png";
-import { supabase } from "../../api/supabase";
+import { db } from "../../api/db";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
 
 /**
@@ -91,7 +91,8 @@ function A_materialCantidad() {
         };
       });
 
-      const { error } = await supabase.from("ordenes_compra").insert(filas);
+      // API: POST /ordenes-compra  ->  backend/app/api/v1/ordenes.py
+      const { error } = await db.from("ordenes_compra").insert(filas);
       if (error) throw error;
 
       Modal.getOrCreateInstance("#modalAsociarProveedores").hide();

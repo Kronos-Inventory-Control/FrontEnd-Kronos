@@ -5,7 +5,7 @@ import "../../assets/css/M_pedidos.css";
 import logoImg from "../../assets/img/logo.png";
 import { useAuth } from "../../context/AuthContext";
 import useCerrarSesion from "../../hooks/useCerrarSesion";
-import { supabase } from "../../api/supabase";
+import { db } from "../../api/db";
 
 /**
  * Portal del cliente · Mis Pedidos — conectado en tiempo real a `ordenes_compra`.
@@ -131,7 +131,8 @@ export default function M_pedidos() {
 
   const cargarPedidos = useCallback(async () => {
     if (!usuario?.id) return;
-    const { data, error: errorSelect } = await supabase
+    // API: GET /ordenes-compra  ->  backend/app/api/v1/ordenes.py
+    const { data, error: errorSelect } = await db
       .from("ordenes_compra")
       .select("*")
       .eq("cliente_id", usuario.id)
@@ -149,15 +150,11 @@ export default function M_pedidos() {
     if (!usuario?.id) return;
     cargarPedidos();
 
-    // Tiempo real: cualquier cambio en los pedidos de este cliente recarga la lista
-    const canal = supabase
-      .channel(`pedidos-${usuario.id}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "ordenes_compra", filter: `cliente_id=eq.${usuario.id}` },
-        () => cargarPedidos()
-      )
-      .subscribe();
+    // Actualización periódica de los pedidos de este cliente
+    // Se refresca solo cada 15 s mientras la pestaña está visible.
+    const temporizador = setInterval(() => {
+      if (document.visibilityState === "visible") cargarPedidos();
+    }, 15000);
 
     // Respaldo: recargar al volver a la pestaña
     const alVolver = () => {
@@ -166,7 +163,7 @@ export default function M_pedidos() {
     document.addEventListener("visibilitychange", alVolver);
 
     return () => {
-      supabase.removeChannel(canal);
+      clearInterval(temporizador);
       document.removeEventListener("visibilitychange", alVolver);
     };
   }, [usuario?.id, cargarPedidos]);

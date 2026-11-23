@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import Swal from "sweetalert2";
 import logo from "../../assets/img/logo.png";
-import { supabase } from "../../api/supabase";
+import { db } from "../../api/db";
 import { useMiProveedor } from "../../hooks/useMiProveedor";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
 
@@ -56,7 +56,8 @@ export default function D_garantiasProveedor() {
     if (!solicitudSeleccionada) return;
     setGuardando(true);
     try {
-      const { error: errorUpdate } = await supabase
+      // API: PATCH /garantias/{id}  ->  backend/app/api/v1/garantias.py
+      const { error: errorUpdate } = await db
         .from("garantias")
         .update({ estado: nuevoEstado, observacion })
         .eq("id", solicitudSeleccionada.id);

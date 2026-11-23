@@ -3,7 +3,7 @@ import { Modal } from "bootstrap";
 import Swal from "sweetalert2";
 import "../../assets/css/A_historial-ordenes-jefe.css";
 import logo from "../../assets/img/logo.png";
-import { supabase } from "../../api/supabase";
+import { db } from "../../api/db";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
 
 /**
@@ -96,7 +96,8 @@ function A_historial() {
       // .select() devuelve las filas realmente modificadas. Sin esto, si las
       // políticas RLS bloquean el update, Supabase responde "ok" con 0 filas
       // y la pantalla parecería no hacer nada.
-      const { data: filasActualizadas, error: errorUpdate } = await supabase
+      // API: PATCH /ordenes-compra/{id}  ->  backend/app/api/v1/ordenes.py
+      const { data: filasActualizadas, error: errorUpdate } = await db
         .from("ordenes_compra")
         .update({ estado: nuevoEstado, observacion: observacion.trim() })
         .eq("id", ordenSeleccionada.id)

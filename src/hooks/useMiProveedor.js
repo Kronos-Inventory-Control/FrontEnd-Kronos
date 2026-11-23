@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase } from "../api/supabase";
+import { db } from "../api/db";
 import { useAuth } from "../context/AuthContext";
 
 /**
@@ -44,7 +44,8 @@ export function useMiProveedor() {
       setCargando(true);
       setError(null);
       try {
-        const { data, error: errorConsulta } = await supabase
+        // API: GET /proveedores  ->  backend/app/api/v1/proveedores.py
+        const { data, error: errorConsulta } = await db
           .from("proveedores")
           .select("*")
           .eq("perfil_id", usuario.id)

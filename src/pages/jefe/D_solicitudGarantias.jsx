@@ -5,7 +5,7 @@ import "../../assets/css/D_garantia-jefe.css";
 import "../../assets/css/D_garantia-modales.css";
 import logo from "../../assets/img/logo.png";
 import pulidoraAzul from "../../assets/img/pulidoraazul.jpeg";
-import { supabase } from "../../api/supabase";
+import { db } from "../../api/db";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
 
 /**
@@ -172,7 +172,8 @@ function D_solicitudGarantias() {
       const obsActuales = Array.isArray(seleccionada.observaciones) ? seleccionada.observaciones : [];
       const bitActuales = Array.isArray(seleccionada.bitacora) ? seleccionada.bitacora : [];
 
-      const { error: errorUpdate } = await supabase
+      // API: PATCH /garantias/{id}  ->  backend/app/api/v1/garantias.py
+      const { error: errorUpdate } = await db
         .from("garantias")
         .update({
           estado: estadoEdicion,
@@ -280,7 +281,8 @@ function D_solicitudGarantias() {
         bitacora: [bitInicial],
       };
 
-      const { error: errorInsert } = await supabase.from("garantias").insert([payload]);
+      // API: POST /garantias  ->  backend/app/api/v1/garantias.py
+      const { error: errorInsert } = await db.from("garantias").insert([payload]);
       if (errorInsert) throw errorInsert;
 
       Swal.fire({
@@ -327,7 +329,8 @@ function D_solicitudGarantias() {
 
     if (res.isConfirmed) {
       try {
-        const { error: errorDelete } = await supabase.from("garantias").delete().eq("id", id);
+        // API: DELETE /garantias/{id}  ->  backend/app/api/v1/garantias.py
+        const { error: errorDelete } = await db.from("garantias").delete().eq("id", id);
         if (errorDelete) throw errorDelete;
 
         Swal.fire({

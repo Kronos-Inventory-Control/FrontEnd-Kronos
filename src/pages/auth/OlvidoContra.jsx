@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import logoImg from "../../assets/img/logo.png";
-import { supabase } from "../../api/supabase";
+import { olvidoPasswordApi } from "../../api/authApi";
 import "../../assets/css/M_index.css";
 import "../../assets/css/recuperacion.css";
 
@@ -32,10 +32,7 @@ export default function OlvidoContra() {
     evento.preventDefault();
     setEnviando(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(correo, {
-        redirectTo: `${window.location.origin}/cambiar-contrasena`,
-      });
-      if (error) throw error;
+      await olvidoPasswordApi(correo);
       navigate("/restablecimiento-contrasena", { state: { correo } });
     } catch (error) {
       Swal.fire({

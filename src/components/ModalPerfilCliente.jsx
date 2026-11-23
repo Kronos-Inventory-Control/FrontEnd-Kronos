@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import Swal from "sweetalert2";
-import { supabase, TABLA_PERFILES } from "../api/supabase";
+import { actualizarPerfilApi } from "../api/authApi";
 import { useAuth } from "../context/AuthContext";
 
 const CAMPOS_INICIALES = {
@@ -21,7 +21,7 @@ const CAMPOS_INICIALES = {
  * así que no requiere agregar ni tocar reglas de CSS: no interfiere
  * con el modal del carrito ni con el de registro/login.
  *
- * Actualiza directamente la tabla `perfiles` en Supabase
+ * Actualiza el perfil con PATCH /auth/me en el backend
  * (auth.uid() = id), y refresca el AuthContext al guardar para que el
  * nombre se vea actualizado de inmediato en el navbar.
  */
@@ -53,12 +53,7 @@ export default function ModalPerfilCliente({ abierto, alCerrar }) {
     evento.preventDefault();
     setGuardando(true);
     try {
-      const { error } = await supabase
-        .from(TABLA_PERFILES)
-        .update(form)
-        .eq("id", usuario.id);
-
-      if (error) throw error;
+      await actualizarPerfilApi(form);
 
       await recargarPerfil();
 

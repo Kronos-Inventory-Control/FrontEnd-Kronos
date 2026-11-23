@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import logoImg from "../../assets/img/logo.png";
-import { supabase } from "../../api/supabase";
+import { cambiarPasswordApi, restablecerPasswordApi } from "../../api/authApi";
 import { useAuth } from "../../context/AuthContext";
 import "../../assets/css/M_index.css";
 import "../../assets/css/recuperacion.css";
@@ -18,11 +18,12 @@ import "../../assets/css/recuperacion.css";
  * "PIN" (para identificar a la persona), pero aquí Supabase YA sabe
  * quién es gracias a esa sesión, así que esos dos campos sobraban y
  * se quitaron. Solo falta pedir la contraseña nueva y llamar a
- * `supabase.auth.updateUser({ password })`.
+ * POST /auth/change-password o /auth/reset-password.
  */
 export default function CambiarContra() {
   const navigate = useNavigate();
   const { usuario, cargandoSesion } = useAuth();
+  const hayToken = new URLSearchParams(window.location.search).has("token");
   const [nuevaContra, setNuevaContra] = useState("");
   const [confirmarContra, setConfirmarContra] = useState("");
   const [guardando, setGuardando] = useState(false);
@@ -30,10 +31,10 @@ export default function CambiarContra() {
   const handleSubmit = async (evento) => {
     evento.preventDefault();
 
-    if (nuevaContra.length < 6) {
+    if (nuevaContra.length < 8) {
       Swal.fire({
         title: "Contraseña muy corta",
-        text: "Usa al menos 6 caracteres.",
+        text: "Usa al menos 8 caracteres.",
         icon: "warning",
         confirmButtonColor: "#E8600C",
         confirmButtonText: "Entendido",
@@ -54,8 +55,10 @@ export default function CambiarContra() {
 
     setGuardando(true);
     try {
-      const { error } = await supabase.auth.updateUser({ password: nuevaContra });
-      if (error) throw error;
+      // Con el enlace del correo llega un token; si no, se usa la sesión activa.
+      const token = new URLSearchParams(window.location.search).get("token");
+      if (token) await restablecerPasswordApi(token, nuevaContra);
+      else await cambiarPasswordApi(nuevaContra);
 
       await Swal.fire({
         title: "¡Contraseña actualizada!",
@@ -97,8 +100,8 @@ export default function CambiarContra() {
           <h1>Restablecimiento de contraseña</h1>
         </div>
 
-        {/* Sin sesión de recuperación el cambio no es posible: se avisa antes de llenar el formulario */}
-        {!cargandoSesion && !usuario && (
+        {/* Sin enlace de recuperación ni sesión el cambio no es posible: se avisa antes de llenar el formulario */}
+        {!cargandoSesion && !usuario && !hayToken && (
           <div className="bloque-ayuda">
             <i className="bi bi-exclamation-triangle"></i>
             <p>

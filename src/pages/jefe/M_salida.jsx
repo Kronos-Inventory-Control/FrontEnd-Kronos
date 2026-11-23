@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Swal from "sweetalert2";
 import "../../assets/css/M_salidas.css";
-import { supabase } from "../../api/supabase";
+import { db } from "../../api/db";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
 import { useCategorias } from "../../hooks/useCategorias";
 import { useAuth } from "../../context/AuthContext";
@@ -76,14 +76,10 @@ function M_salida() {
 
     setGuardando(true);
     try {
-      const { error: errorUpdate } = await supabase
-        .from("productos")
-        .update({ stock_actual: producto.stock_actual - cantidad })
-        .eq("id", producto.id);
-      if (errorUpdate) throw errorUpdate;
-
+      // El backend descuenta el stock al registrar la salida (misma transacción).
       const responsable = form.responsable.trim() || perfil?.nombre || usuario?.email || "Jefe";
-      const { error: errorMovimiento } = await supabase.from("movimientos").insert({
+      // API: POST /movimientos  ->  backend/app/api/v1/movimientos.py
+      const { error: errorMovimiento } = await db.from("movimientos").insert({
         producto_id: producto.id,
         tipo: "salida",
         cantidad,

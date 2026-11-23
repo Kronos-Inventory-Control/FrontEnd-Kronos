@@ -74,7 +74,7 @@ export default function Registrarse({ abierto = true, alCerrar }) {
 
       Swal.fire({
         title: "¡Cuenta creada!",
-        text: "Revisa tu bandeja de entrada: es posible que debas confirmar tu correo antes de iniciar sesión.",
+        text: "Ya puedes iniciar sesión con tu correo y tu contraseña.",
         icon: "success",
         confirmButtonColor: "#E8600C",
         confirmButtonText: "Entendido",

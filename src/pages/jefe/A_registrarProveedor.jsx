@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Modal } from "bootstrap";
 import Swal from "sweetalert2";
 import "../../assets/css/A_registrarPorveedor-jefe.css";
-import { supabase } from "../../api/supabase";
+import { db } from "../../api/db";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
 
 /**
@@ -78,7 +78,8 @@ function A_registrarProveedor() {
     setGuardando(true);
     try {
       if (editandoId) {
-        const { error: errorUpdate } = await supabase
+        // API: PATCH /proveedores/{id}  ->  backend/app/api/v1/proveedores.py
+        const { error: errorUpdate } = await db
           .from("proveedores")
           .update(form)
           .eq("id", editandoId);
@@ -91,7 +92,8 @@ function A_registrarProveedor() {
           confirmButtonColor: "#8d86c9",
         });
       } else {
-        const { error: errorInsert } = await supabase.from("proveedores").insert({ ...form, activo: true });
+        // API: POST /proveedores  ->  backend/app/api/v1/proveedores.py
+        const { error: errorInsert } = await db.from("proveedores").insert({ ...form, activo: true });
         if (errorInsert) throw errorInsert;
 
         Swal.fire({
@@ -125,7 +127,8 @@ function A_registrarProveedor() {
     }).then(async (resultado) => {
       if (!resultado.isConfirmed) return;
       try {
-        const { error: errorDelete } = await supabase.from("proveedores").delete().eq("id", id);
+        // API: DELETE /proveedores/{id}  ->  backend/app/api/v1/proveedores.py
+        const { error: errorDelete } = await db.from("proveedores").delete().eq("id", id);
         if (errorDelete) throw errorDelete;
         Swal.fire({
           icon: "success",

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import logoImg from "../../assets/img/logo.png";
-import { supabase } from "../../api/supabase";
+import { cambiarCorreoApi } from "../../api/authApi";
 import { useAuth } from "../../context/AuthContext";
 import "../../assets/css/M_index.css";
 import "../../assets/css/recuperacion.css";
@@ -21,7 +21,7 @@ import "../../assets/css/recuperacion.css";
  * sea porque inició sesión normal, o porque viene de hacer clic en el
  * enlace de recuperación (Supabase la deja autenticada temporalmente
  * en /cambiar-contrasena, y desde ahí puede entrar aquí sin salir de
- * esa sesión)—. Con sesión activa, `supabase.auth.updateUser({email})`
+ * esa sesión)—. Con sesión activa, POST /auth/change-email
  * le manda un correo de confirmación a la dirección NUEVA; el cambio
  * solo queda hecho cuando la persona confirma desde ese correo.
  *
@@ -31,7 +31,7 @@ import "../../assets/css/recuperacion.css";
  */
 export default function ModificarCorreo() {
   const navigate = useNavigate();
-  const { usuario } = useAuth();
+  const { usuario, recargarPerfil } = useAuth();
   const [correo, setCorreo] = useState("");
   const [correoConfirmar, setCorreoConfirmar] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -63,11 +63,11 @@ export default function ModificarCorreo() {
 
     setEnviando(true);
     try {
-      const { error } = await supabase.auth.updateUser({ email: correo });
-      if (error) throw error;
+      await cambiarCorreoApi(correo);
+      await recargarPerfil();
       await Swal.fire({
-        title: "Revisa tu nuevo correo",
-        text: "Te enviamos un enlace de confirmación a la nueva dirección. El cambio queda hecho cuando lo confirmes desde ahí.",
+        title: "Correo actualizado",
+        text: "Desde ahora inicia sesión con tu nuevo correo.",
         icon: "success",
         confirmButtonColor: "#E8600C",
         confirmButtonText: "Entendido",

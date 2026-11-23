@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Modal } from "bootstrap";
 import Swal from "sweetalert2";
-import { supabase } from "../../api/supabase";
+import { db } from "../../api/db";
 import { useMiProveedor } from "../../hooks/useMiProveedor";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
 
@@ -72,7 +72,8 @@ export default function ProveedorOrdenes() {
     if (!ordenSeleccionada) return;
     setGuardando(true);
     try {
-      const { error: errorUpdate } = await supabase
+      // API: PATCH /ordenes-compra/{id}  ->  backend/app/api/v1/ordenes.py
+      const { error: errorUpdate } = await db
         .from("ordenes_compra")
         .update({ estado: nuevoEstado, observacion })
         .eq("id", ordenSeleccionada.id);

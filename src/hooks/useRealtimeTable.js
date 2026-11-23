@@ -1,52 +1,36 @@
-import { useCallback, useEffect, useState } from "react";
-import { supabase } from "../api/supabase";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { db } from "../api/db";
+
+/** Cada cuántos milisegundos se refrescan los datos mientras la pestaña está visible. */
+const INTERVALO_REFRESCO_MS = 15000;
 
 /**
- * Hook genérico de lectura + tiempo real para una tabla de Supabase.
+ * Hook genérico de lectura para una tabla del backend (GET /api/v1/...).
  *
- * Se usa en todas las páginas del panel del jefe para no repetir 10
- * veces el mismo patrón "cargar + suscribirse a postgres_changes +
- * limpiar al desmontar". Cubre el requisito de la sección 2/3/4/5/6/7
- * del prompt: "Conexión en tiempo real (supabase.channel con
- * suscripción a postgres_changes)".
+ * Carga los datos al montar y los mantiene al día: se recargan cada 15 s
+ * mientras la pestaña está visible y al volver a ella. (Antes se usaba
+ * Supabase Realtime; ahora el backend es una API REST, así que se consulta
+ * periódicamente.)
  *
- * @param {string} tabla - nombre de la tabla en Supabase.
+ * @param {string} tabla - nombre lógico de la tabla (productos, movimientos,
+ *        proveedores, ordenes_compra, garantias, reportes_generados, categorias).
  * @param {object} [opciones]
  * @param {string} [opciones.orderBy] - columna por la que ordenar.
  * @param {boolean} [opciones.ascending=false] - orden ascendente/descendente.
- * @param {string} [opciones.select="*"] - columnas a traer (para joins, etc).
- * @param {string} [opciones.filtroColumna] - columna para filtrar con `.eq()`
- *        (ej. "proveedor_id"). Útil para que un proveedor solo vea SUS
- *        propias filas. Si se pasa, la suscripción realtime también se
- *        limita a esa columna/valor (postgres_changes `filter`).
- * @param {string|number} [opciones.filtroValor] - valor a comparar con
- *        `filtroColumna`. Mientras sea `null`/`undefined` (ej. porque aún
- *        no se cargó el id del proveedor logueado), el hook NO consulta
- *        nada y deja `cargando en true` — evita traer datos de más.
+ * @param {string} [opciones.filtroColumna] - columna para filtrar (ej. "proveedor_id").
+ * @param {string|number} [opciones.filtroValor] - valor del filtro. Mientras sea
+ *        null/undefined el hook no consulta nada.
  *
- * @returns {{
- *   datos: any[],
- *   cargando: boolean,
- *   error: string|null,
- *   recargar: () => Promise<void>,
- *   setDatos: Function,
- * }}
- *
- * NOTA IMPORTANTE: esta capa asume que las tablas y columnas descritas
- * en cada página (productos, movimientos, proveedores, ordenes_compra,
- * garantias, reportes_generados, perfiles) existen en tu proyecto de
- * Supabase con esos nombres. Si tu esquema real usa otros nombres,
- * basta con ajustar las constantes al inicio de cada página — toda la
- * lógica de carga/realtime/errores vive aquí y no hay que tocarla.
+ * @returns {{ datos: any[], cargando: boolean, error: string|null,
+ *            recargar: () => Promise<void>, setDatos: Function }}
  */
 export function useRealtimeTable(tabla, opciones = {}) {
-  const { orderBy, ascending = false, select = "*", filtroColumna, filtroValor } = opciones;
+  const { orderBy, ascending = false, filtroColumna, filtroValor } = opciones;
   const [datos, setDatos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
+  const primeraCarga = useRef(true);
 
-  // Si se pidió filtrar por columna pero el valor todavía no está listo
-  // (ej. esperando el id del proveedor logueado), no consultamos nada.
   const filtroPendiente = Boolean(filtroColumna) && (filtroValor === null || filtroValor === undefined);
 
   const recargar = useCallback(async () => {
@@ -55,56 +39,46 @@ export function useRealtimeTable(tabla, opciones = {}) {
       setCargando(false);
       return;
     }
-    setCargando(true);
-    setError(null);
-    try {
-      let consulta = supabase.from(tabla).select(select);
-      if (filtroColumna && !filtroPendiente) consulta = consulta.eq(filtroColumna, filtroValor);
-      if (orderBy) consulta = consulta.order(orderBy, { ascending });
-      const { data, error: errorConsulta } = await consulta;
-      if (errorConsulta) throw errorConsulta;
+    // Solo la primera carga muestra "cargando"; las siguientes son silenciosas.
+    if (primeraCarga.current) setCargando(true);
+    let consulta = db.from(tabla).select("*");
+    if (filtroColumna) consulta = consulta.eq(filtroColumna, filtroValor);
+    if (orderBy) consulta = consulta.order(orderBy, { ascending });
+    const { data, error: errorConsulta } = await consulta;
+
+    if (errorConsulta) {
+      console.error(`Error cargando "${tabla}":`, errorConsulta.message);
+      setError(errorConsulta.message);
+    } else {
+      setError(null);
       setDatos(data || []);
-    } catch (err) {
-      console.error(`Error cargando "${tabla}":`, err.message);
-      setError(err.message);
-    } finally {
-      setCargando(false);
     }
-  }, [tabla, orderBy, ascending, select, filtroColumna, filtroValor, filtroPendiente]);
+    primeraCarga.current = false;
+    setCargando(false);
+  }, [tabla, orderBy, ascending, filtroColumna, filtroValor, filtroPendiente]);
 
   useEffect(() => {
-    let activo = true;
+    primeraCarga.current = true;
     recargar();
-
     if (filtroPendiente) return undefined;
 
-    const canal = supabase
-      .channel(`realtime:${tabla}:${filtroColumna || "todo"}:${filtroValor || "-"}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: tabla,
-          ...(filtroColumna ? { filter: `${filtroColumna}=eq.${filtroValor}` } : {}),
-        },
-        () => {
-          if (activo) recargar();
-        }
-      )
-      .subscribe();
+    const refrescar = () => {
+      if (document.visibilityState === "visible") recargar();
+    };
+    const temporizador = setInterval(refrescar, INTERVALO_REFRESCO_MS);
+    document.addEventListener("visibilitychange", refrescar);
 
     return () => {
-      activo = false;
-      supabase.removeChannel(canal);
+      clearInterval(temporizador);
+      document.removeEventListener("visibilitychange", refrescar);
     };
-  }, [recargar, tabla, filtroColumna, filtroValor, filtroPendiente]);
+  }, [recargar, filtroPendiente]);
 
   return { datos, cargando, error, recargar, setDatos };
 }
 
-/** Envuelve una operación de escritura de Supabase con SweetAlert2 + try/catch,
- *  para no repetir el mismo bloque en cada botón "Guardar" / "Eliminar". */
+/** Envuelve una operación de escritura con try/catch, para no repetir el
+ *  mismo bloque en cada botón "Guardar" / "Eliminar". */
 export async function ejecutarOperacion(operacionAsync, { onExito, onError } = {}) {
   try {
     const resultado = await operacionAsync();
