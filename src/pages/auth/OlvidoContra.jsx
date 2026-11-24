@@ -7,21 +7,12 @@ import "../../assets/css/M_index.css";
 import "../../assets/css/recuperacion.css";
 
 /**
- * Recuperación de contraseña · paso 1 (convertido desde
- * pagesLogin/olvidoContra.html).
+ * Recuperación de contraseña · paso 1.
  *
- * El HTML original pedía el correo y "enviaba" a
- * restablecimientoContra.html sin hacer nada de verdad. Aquí sí se
- * llama a Supabase: `resetPasswordForEmail` le manda al correo un
- * enlace real de recuperación. Supabase NO tiene el flujo "PIN de 4
- * dígitos" del diseño original (eso requeriría un backend propio que
- * genere y valide ese PIN); el enlace que llega hace lo mismo pero
- * sin PIN, así que la página siguiente (RestablecimientoContra) se
- * ajustó para hablar de "enlace" en vez de "PIN".
- *
- * `redirectTo` apunta a /cambiar-contrasena: ahí es donde Supabase
- * deja al usuario ya autenticado temporalmente (sesión de
- * recuperación) para que ponga su nueva contraseña.
+ * La persona digita su correo y el backend (POST /auth/forgot-password)
+ * le envía a ESE correo un enlace con un token de un solo uso. El enlace
+ * abre /cambiar-contrasena?token=..., donde se escribe la nueva clave.
+ * Por seguridad el backend responde igual exista o no la cuenta.
  */
 export default function OlvidoContra() {
   const navigate = useNavigate();
@@ -30,10 +21,11 @@ export default function OlvidoContra() {
 
   const handleSubmit = async (evento) => {
     evento.preventDefault();
+    const correoLimpio = correo.trim().toLowerCase();
     setEnviando(true);
     try {
-      await olvidoPasswordApi(correo);
-      navigate("/restablecimiento-contrasena", { state: { correo } });
+      await olvidoPasswordApi(correoLimpio);
+      navigate("/restablecimiento-contrasena", { state: { correo: correoLimpio } });
     } catch (error) {
       Swal.fire({
         title: "No se pudo enviar el correo",
@@ -55,7 +47,7 @@ export default function OlvidoContra() {
 
           <h1>Recuperación de contraseña</h1>
           <p className="olvido-form__texto">
-            Ingresa tu correo corporativo/personal y te enviaremos el enlace de acceso.
+            Escribe el correo de tu cuenta y te enviaremos un enlace para crear una nueva contraseña.
           </p>
 
           <form onSubmit={handleSubmit}>
@@ -66,11 +58,12 @@ export default function OlvidoContra() {
               value={correo}
               onChange={(e) => setCorreo(e.target.value)}
               placeholder="nombre@kronos.com"
+              autoComplete="email"
               required
             />
 
             <button type="submit" className="btn-primario--full" disabled={enviando}>
-              {enviando ? "Enviando…" : "Enviar instrucciones"} <i className="bi bi-arrow-right"></i>
+              {enviando ? "Enviando…" : "Enviar enlace al correo"} <i className="bi bi-arrow-right"></i>
             </button>
           </form>
 

@@ -179,10 +179,6 @@
     color: var(--rec-acento);
 }
 
-.pantalla-recuperacion .bloque-ayuda--acero > i {
-    color: var(--rec-acero);
-}
-
 .pantalla-recuperacion .bloque-ayuda p {
     margin: 0 0 0.75rem;
     font-size: 0.9rem;
@@ -282,6 +278,7 @@
 
 /* Botón con contorno naranja ("Restablecer contraseña") */
 .pantalla-recuperacion .btn-rec-contorno {
+    cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -305,14 +302,13 @@
     color: var(--rec-acento-hover);
 }
 
-.pantalla-recuperacion .recuperacion-mensaje {
-    margin-top: 1rem;
-    text-align: center;
-    font-size: 0.92rem;
+.pantalla-recuperacion .btn-rec-contorno:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    background: transparent;
+    color: var(--rec-acento);
 }
 
-.pantalla-recuperacion .recuperacion-mensaje.exito { color: #5fa372; }
-.pantalla-recuperacion .recuperacion-mensaje.error { color: #dd6f6f; }
 
 /* ==========================================================
    "¿Olvidó su contraseña?" — tarjeta de dos columnas

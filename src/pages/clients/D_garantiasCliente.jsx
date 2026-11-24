@@ -1,8 +1,6 @@
 import { useMemo, useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
-import "../../assets/css/D_garantia-cliente.css";
-import logoImg from "../../assets/img/logo.png";
+import ClienteLayout from "../../components/ClienteLayout";
 import { db } from "../../api/db";
 import { useAuth } from "../../context/AuthContext";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
@@ -33,51 +31,11 @@ const IMAGENES_EVIDENCIA = [
 const getSrcByNombre = (nombre) => IMAGENES_EVIDENCIA.find((i) => i.nombre === nombre)?.src;
 
 const ESTADO_CFG = {
-  pendiente: {
-    headClass: "gk-card-head--revision",
-    pillClass: "gk-pill--revision",
-    modalClass: "gk-modal-header--revision",
-    icon: "fa-solid fa-clock-rotate-left",
-    pillIcon: "fa-solid fa-circle-notch fa-spin",
-    titulo: "Solicitud pendiente",
-    estadoTexto: "Pendiente",
-  },
-  en_revision: {
-    headClass: "gk-card-head--revision",
-    pillClass: "gk-pill--revision",
-    modalClass: "gk-modal-header--revision",
-    icon: "fa-solid fa-clock-rotate-left",
-    pillIcon: "fa-solid fa-circle-notch fa-spin",
-    titulo: "Estado de reclamación",
-    estadoTexto: "En revisión",
-  },
-  aprobada: {
-    headClass: "gk-card-head--aprobado",
-    pillClass: "gk-pill--aprobado",
-    modalClass: "gk-modal-header--aprobado",
-    icon: "fa-regular fa-square-check",
-    pillIcon: "fa-solid fa-check",
-    titulo: "Reclamación Aprobada",
-    estadoTexto: "Aprobada",
-  },
-  rechazada: {
-    headClass: "gk-card-head--rechazado",
-    pillClass: "gk-pill--rechazado",
-    modalClass: "gk-modal-header--rechazado",
-    icon: "fa-regular fa-circle-xmark",
-    pillIcon: "fa-solid fa-xmark",
-    titulo: "Reclamación Rechazada",
-    estadoTexto: "Rechazada",
-  },
-  cancelada: {
-    headClass: "gk-card-head--rechazado",
-    pillClass: "gk-pill--rechazado",
-    modalClass: "gk-modal-header--rechazado",
-    icon: "fa-solid fa-ban",
-    pillIcon: "fa-solid fa-xmark",
-    titulo: "Reclamación Cancelada",
-    estadoTexto: "Cancelada",
-  },
+  pendiente: { tono: "warn", icon: "fa-solid fa-clock-rotate-left", pillIcon: "fa-solid fa-circle-notch fa-spin", titulo: "Solicitud pendiente", estadoTexto: "Pendiente" },
+  en_revision: { tono: "info", icon: "fa-solid fa-clock-rotate-left", pillIcon: "fa-solid fa-circle-notch fa-spin", titulo: "Estado de reclamación", estadoTexto: "En revisión" },
+  aprobada: { tono: "ok", icon: "fa-regular fa-square-check", pillIcon: "fa-solid fa-check", titulo: "Reclamación aprobada", estadoTexto: "Aprobada" },
+  rechazada: { tono: "bad", icon: "fa-regular fa-circle-xmark", pillIcon: "fa-solid fa-xmark", titulo: "Reclamación rechazada", estadoTexto: "Rechazada" },
+  cancelada: { tono: "bad", icon: "fa-solid fa-ban", pillIcon: "fa-solid fa-xmark", titulo: "Reclamación cancelada", estadoTexto: "Cancelada" },
 };
 
 const TABS = [
@@ -91,7 +49,6 @@ const TABS = [
 const TIPOS_FALLA = ["Fallo de Fábrica", "Producto Defectuoso", "Avería en Transporte", "Faltan piezas"];
 
 export default function D_garantiasCliente() {
-  const navigate = useNavigate();
   const { usuario, perfil } = useAuth();
 
   // Conexiones en tiempo real Supabase (Rutas intactas del Archivo A)
@@ -371,322 +328,167 @@ export default function D_garantiasCliente() {
     return () => document.removeEventListener("keydown", alPresionar);
   }, [hayModal]);
 
+  const cerrarNueva = () => setModalNueva(false);
+  const cerrarEdicion = () => setModalEdicion(false);
+
+  const selectorEvidencia = (
+    <div className="cp-evidencias">
+      {IMAGENES_EVIDENCIA.map((img) => (
+        <button
+          type="button"
+          key={img.nombre}
+          onClick={() => setImagenSel(img.nombre)}
+          className={`cp-evidencia ${imagenSel === img.nombre ? "is-sel" : ""}`}
+          title={img.label}
+        >
+          <img src={img.src} alt={img.label} />
+          <span>{img.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+
+  const cabeceraModal = (icono, titulo, alCerrar) => (
+    <div className="cp-modal__head">
+      <h5><i className={icono}></i>{titulo}</h5>
+      <button type="button" className="cp-modal__close" onClick={alCerrar} aria-label="Cerrar">✕</button>
+    </div>
+  );
+
+  const cfgSel = ESTADO_CFG[garantiaSel?.estado] || ESTADO_CFG.pendiente;
+
   return (
-    <div className="gk-root">
-      {/* ── NAVBAR ─────────────────────────────────────────────────────────── */}
-      <header className="sticky-top shadow-sm">
-        <nav className="gk-navbar navbar navbar-expand-lg py-2">
-          <div className="container-fluid px-3 px-md-4 d-flex align-items-center justify-content-between">
-            <a href="/" className="navbar-brand d-flex align-items-center gap-2 m-0 p-0">
-              <img src={logoImg} alt="Logo Kronos" className="gk-logo" />
-            </a>
+    <ClienteLayout activo="garantias">
+      <div className="cp-toolbar">
+        <h1 className="cp-title"><i className="fa-solid fa-shield"></i>Garantías</h1>
 
-            <button
-              className="navbar-toggler border-0 shadow-none"
-              type="button"
-              data-bs-toggle="collapse"
-              data-bs-target="#gkMenu"
-              aria-controls="gkMenu"
-              aria-expanded="false"
-              aria-label="Toggle navigation"
-            >
-              <span className="navbar-toggler-icon"></span>
-            </button>
+        <div className="cp-search">
+          <input
+            type="text"
+            className="form-control"
+            placeholder="Buscar por código o producto..."
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+          />
+          <button
+            type="button"
+            className="cp-btn cp-btn--primary"
+            onClick={abrirNueva}
+            disabled={pedidos.length === 0}
+            title={pedidos.length === 0 ? "Necesitas al menos un pedido para radicar una garantía" : undefined}
+          >
+            <i className="fa-solid fa-plus"></i>Radicar garantía
+          </button>
+        </div>
+      </div>
 
-            <div className="collapse navbar-collapse mt-3 mt-lg-0" id="gkMenu">
-              <div className="ms-auto d-flex flex-column flex-lg-row align-items-lg-center gap-2 gap-lg-3 w-100 justify-content-end">
-                <ul className="navbar-nav align-items-lg-center gap-2 gap-lg-3 m-0 p-0">
-                  <li className="nav-item">
-                    <button className="btn btn-outline-secondary" type="button" onClick={() => navigate("/cliente/pedidos")}>
-                      <i className="bi bi-box-seam me-2"></i>Mis pedidos
-                    </button>
-                  </li>
-                  <li className="nav-item">
-                    <button
-                      className="gk-btn-cart nav-link d-flex align-items-center justify-content-center rounded px-3 py-2"
-                      onClick={() => navigate("/")}
-                      title="Volver a la tienda"
-                    >
-                      <i className="bi bi-shop me-2 me-lg-0"></i>
-                      <span className="d-lg-none fw-bold ms-2">Ir a la tienda</span>
-                    </button>
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </nav>
-      </header>
+      {error && <div className="alert alert-danger">No se pudieron cargar las garantías: {error}</div>}
 
-      {/* ── CONTENIDO PRINCIPAL ────────────────────────────────────────────── */}
-      <main className="container-fluid px-3 px-md-4 mt-4 mb-5">
-        <div className="row g-4">
-          {/* ── ASIDE ──────────────────────────────────────────────────────── */}
-          <aside className="col-12 col-lg-3 col-xl-2 d-flex flex-column gap-3">
-            <div className="d-grid gap-2 d-md-flex d-lg-grid">
-              <button className="btn btn-outline-secondary text-start flex-fill" onClick={() => navigate("/")}>
-                <i className="bi bi-tag-fill me-2"></i>Categorías
-              </button>
-              <button className="btn btn-outline-secondary text-start flex-fill" onClick={() => navigate("/cliente/pedidos")}>
-                <i className="bi bi-box-seam-fill me-2"></i>Mis pedidos
-              </button>
-              <button className="btn gk-btn-sidebar text-start flex-fill active">
-                <i className="fa-solid fa-shield me-2"></i>Garantías
-              </button>
-            </div>
+      <div className="cp-tabs">
+        {TABS.map(([valor, texto]) => (
+          <button
+            type="button"
+            key={valor}
+            className={`cp-tab ${filtro === valor ? "is-active" : ""}`}
+            onClick={() => setFiltro(valor)}
+          >
+            {texto}
+          </button>
+        ))}
+      </div>
 
-            <div className="gk-info-box">
-              <span className="fw-bold fs-6 mb-1 d-block gk-moro">Información</span>
-              <a href="#">Política de privacidad</a>
-              <a href="#">Términos y condiciones</a>
-              <a href="#">Contáctenos</a>
-            </div>
-          </aside>
-
-          {/* ── SECCIÓN GARANTÍAS ──────────────────────────────────────────── */}
-          <section className="gk-section col-12 col-lg-9 col-xl-10 bg-white shadow-sm rounded-3">
-            <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
-              <h1 className="gk-moro fw-bold h3 m-0">
-                <i className="fa-solid fa-shield me-2"></i>Garantías
-              </h1>
-
-              <div className="d-flex flex-column flex-sm-row gap-2 w-100 w-md-auto">
-                <div className="input-group w-100 w-sm-auto">
-                  <input
-                    type="text"
-                    className="form-control gk-input"
-                    placeholder="Buscar por código o producto..."
-                    value={busqueda}
-                    onChange={(e) => setBusqueda(e.target.value)}
-                  />
-                  <span className="btn gk-btn-primary px-3">
-                    <i className="bi bi-search"></i>
-                  </span>
+      {cargando ? (
+        <p className="cp-empty">Cargando tus garantías…</p>
+      ) : filtradas.length === 0 ? (
+        <div className="cp-empty"><i className="bi bi-shield-check"></i>No se encontraron garantías.</div>
+      ) : (
+        <div className="cp-lista">
+          {filtradas.map((g) => {
+            const cfg = ESTADO_CFG[g.estado] || ESTADO_CFG.pendiente;
+            return (
+              <article key={g.id} className={`cp-card cp-tone--${cfg.tono}`}>
+                <div className="cp-card__head">
+                  <h2 className="cp-card__title"><i className={cfg.icon}></i>{cfg.titulo}</h2>
+                  <span className="cp-pill"><i className={cfg.pillIcon}></i>{cfg.estadoTexto}</span>
                 </div>
 
-                <button
-                  type="button"
-                  className="btn gk-btn-primary px-3 py-2 text-nowrap"
-                  onClick={abrirNueva}
-                  disabled={pedidos.length === 0}
-                  title={pedidos.length === 0 ? "Necesitas al menos un pedido para radicar una garantía" : undefined}
-                >
-                  <i className="fa-solid fa-plus me-1"></i>Radicar Garantía
-                </button>
-              </div>
-            </div>
-
-            {error && <div className="alert alert-danger">No se pudo conectar con "garantias": {error}</div>}
-
-            <div className="border-bottom mb-4">
-              <div className="gk-tabs">
-                {TABS.map(([valor, texto]) => (
-                  <button
-                    key={valor}
-                    className={`gk-tab ${filtro === valor ? "active" : ""}`}
-                    onClick={() => setFiltro(valor)}
-                  >
-                    {texto}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="d-flex flex-column gap-3 gap-md-4">
-              {cargando ? (
-                <p className="text-center text-muted py-5">Cargando tus garantías…</p>
-              ) : (
-                filtradas.map((g) => {
-                  const cfg = ESTADO_CFG[g.estado] || ESTADO_CFG.pendiente;
-                  return (
-                    <div key={g.id} className="gk-card">
-                      <div className={`gk-card-head ${cfg.headClass}`}>
-                        <h5 className="m-0 fw-bold gk-moro fs-6">
-                          <i className={`${cfg.icon} me-2`}></i>
-                          {cfg.titulo}
-                        </h5>
-                        <span className={`gk-pill ${cfg.pillClass}`}>
-                          <i className={cfg.pillIcon}></i>
-                          {cfg.estadoTexto}
-                        </span>
-                      </div>
-
-                      <div className="p-3 p-md-4">
-                        <div className="gk-product-row d-flex align-items-center gap-3">
-                          <i className="fa-solid fa-screwdriver-wrench fs-3 d-none d-sm-inline"></i>
-                          <div>
-                            <span className="badge bg-dark mb-1">{g.numero_orden}</span>
-                            <h6 className="m-0 fw-bold">{g.producto}</h6>
-                          </div>
-                        </div>
-
-                        <div className="row align-items-center g-3 mt-1">
-                          <div className="col-12 col-md-7 small">
-                            <p className="mb-1"><strong>Número compra:</strong> {g.numero_orden}</p>
-                            <p className="mb-0"><strong>Fecha:</strong> {g.fecha ? new Date(g.fecha).toLocaleDateString("es-CO") : "—"}</p>
-                          </div>
-                          <div className="col-12 col-md-5 d-flex gap-2 justify-content-md-end flex-wrap">
-                            <button
-                              type="button"
-                              className="btn gk-btn-primary px-3 py-2"
-                              onClick={() => abrirDetalle(g)}
-                            >
-                              Ver detalle
-                            </button>
-                            {g.estado === "pendiente" && (
-                              <>
-                                <button
-                                  type="button"
-                                  className="btn btn-outline-secondary px-2 py-2"
-                                  onClick={() => abrirEdicion(g)}
-                                  title="Editar solicitud"
-                                >
-                                  <i className="fa-solid fa-pen"></i>
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn btn-outline-danger px-2 py-2"
-                                  onClick={() => cancelarSolicitud(g)}
-                                  title="Cancelar solicitud"
-                                >
-                                  <i className="fa-solid fa-trash"></i>
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      </div>
+                <div className="cp-card__body">
+                  <div className="cp-item">
+                    <div>
+                      <h6>{g.producto}</h6>
+                      <small>Orden {g.numero_orden} · {g.fecha ? new Date(g.fecha).toLocaleDateString("es-CO") : "—"}</small>
                     </div>
-                  );
-                })
-              )}
+                  </div>
 
-              {!cargando && filtradas.length === 0 && (
-                <div className="text-center text-muted py-5">No se encontraron garantías.</div>
-              )}
-            </div>
-          </section>
+                  <div className="cp-acciones">
+                    <button type="button" className="cp-btn cp-btn--primary" onClick={() => abrirDetalle(g)}>
+                      Ver detalle
+                    </button>
+                    {g.estado === "pendiente" && (
+                      <>
+                        <button type="button" className="cp-btn cp-btn--ghost cp-btn--icon" onClick={() => abrirEdicion(g)} title="Editar solicitud">
+                          <i className="fa-solid fa-pen"></i>
+                        </button>
+                        <button type="button" className="cp-btn cp-btn--danger cp-btn--icon" onClick={() => cancelarSolicitud(g)} title="Cancelar solicitud">
+                          <i className="fa-solid fa-trash"></i>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
-      </main>
+      )}
 
-      {/* ── MODAL NUEVA GARANTÍA (Heredado e integrado) ───────────────────── */}
+      {/* ── MODAL NUEVA GARANTÍA ── */}
       {modalNueva && (
-        <div className="gk-modal-overlay" onClick={() => setModalNueva(false)}>
-          <div className="gk-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="gk-modal-header gk-modal-header--new">
-              <div className="gk-modal-titulo">
-                <i className="bi bi-shield-plus"></i>
-                <h5>Radicar Solicitud de Garantía</h5>
-              </div>
-              <div className="gk-modal-acciones">
-                <img src={logoImg} alt="Kronos" className="gk-modal-logo" />
-                <button className="gk-modal-close" onClick={() => setModalNueva(false)} aria-label="Cerrar">✕</button>
-              </div>
-            </div>
-
+        <div className="cp-modal-overlay" onClick={cerrarNueva}>
+          <div className="cp-modal" onClick={(e) => e.stopPropagation()}>
+            {cabeceraModal("bi bi-shield-plus", "Radicar solicitud de garantía", cerrarNueva)}
             <form onSubmit={radicar} style={{ display: "contents" }}>
-              <div className="gk-modal-body">
-                <div className="row g-3">
-                  <div className="col-12 col-md-6">
-                    <label htmlFor="gk-selectPedido" className="form-label fw-bold gk-moro small">
-                      Número de Compra / Producto *
-                    </label>
-                    <select
-                      className="form-select"
-                      id="gk-selectPedido"
-                      value={pedidoId}
-                      onChange={(e) => seleccionarPedido(e.target.value)}
-                      required
-                    >
+              <div className="cp-modal__body">
+                <div className="cp-form">
+                  <div>
+                    <label htmlFor="cp-pedido" className="cp-label">Número de compra / producto *</label>
+                    <select className="form-select" id="cp-pedido" value={pedidoId} onChange={(e) => seleccionarPedido(e.target.value)} required>
                       <option value="">Selecciona un pedido...</option>
                       {pedidos.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.codigo || `ORD-${p.id}`} – {p.producto_nombre}
-                        </option>
+                        <option key={p.id} value={p.id}>{p.codigo || `ORD-${p.id}`} – {p.producto_nombre}</option>
                       ))}
                     </select>
                   </div>
 
-                  <div className="col-12 col-md-6">
-                    <label htmlFor="gk-selectTipo" className="form-label fw-bold gk-moro small">
-                      Tipo de Reclamación *
-                    </label>
-                    <select
-                      className="form-select"
-                      id="gk-selectTipo"
-                      value={tipoReclamo}
-                      onChange={(e) => setTipoReclamo(e.target.value)}
-                      required
-                    >
+                  <div>
+                    <label htmlFor="cp-tipo" className="cp-label">Tipo de reclamación *</label>
+                    <select className="form-select" id="cp-tipo" value={tipoReclamo} onChange={(e) => setTipoReclamo(e.target.value)} required>
                       <option value="">Selecciona la falla...</option>
-                      {TIPOS_FALLA.map((tf) => (
-                        <option key={tf} value={tf}>{tf}</option>
-                      ))}
+                      {TIPOS_FALLA.map((tf) => <option key={tf} value={tf}>{tf}</option>)}
                     </select>
                   </div>
 
-                  <div className="col-12">
-                    <label htmlFor="gk-txtMotivo" className="form-label fw-bold gk-moro small">
-                      Descripción de la falla *
-                    </label>
-                    <textarea
-                      className="form-control"
-                      id="gk-txtMotivo"
-                      rows="3"
-                      placeholder="Describe el problema detectado..."
-                      value={motivo}
-                      onChange={(e) => setMotivo(e.target.value)}
-                      required
-                    />
+                  <div className="cp-form__full">
+                    <label htmlFor="cp-motivo" className="cp-label">Descripción de la falla *</label>
+                    <textarea className="form-control" id="cp-motivo" rows="3" placeholder="Describe el problema detectado..." value={motivo} onChange={(e) => setMotivo(e.target.value)} required />
                   </div>
 
-                  <div className="col-12">
-                    <label htmlFor="gk-txtObs" className="form-label fw-bold gk-moro small">
-                      Observación inicial (Opcional)
-                    </label>
-                    <textarea
-                      className="form-control"
-                      id="gk-txtObs"
-                      rows="2"
-                      placeholder="Añade algún detalle o instrucción particular..."
-                      value={observacion}
-                      onChange={(e) => setObservacion(e.target.value)}
-                    />
+                  <div className="cp-form__full">
+                    <label htmlFor="cp-obs" className="cp-label">Observación inicial (opcional)</label>
+                    <textarea className="form-control" id="cp-obs" rows="2" placeholder="Añade algún detalle o instrucción particular..." value={observacion} onChange={(e) => setObservacion(e.target.value)} />
                   </div>
 
-                  {/* Selector visual de evidencia adaptado a las clases estéticas del Archivo A */}
-                  <div className="col-12">
-                    <label className="form-label fw-bold gk-moro small">
-                      Seleccionar Imagen de Evidencia
-                    </label>
-                    <div className="d-flex gap-2 flex-wrap p-2 border rounded bg-light" style={{ maxHeight: "140px", overflowY: "auto" }}>
-                      {IMAGENES_EVIDENCIA.map((img) => (
-                        <div
-                          key={img.nombre}
-                          onClick={() => setImagenSel(img.nombre)}
-                          className="text-center p-1 rounded"
-                          style={{
-                            border: imagenSel === img.nombre ? "2px solid #E8600C" : "1px solid #ddd",
-                            cursor: "pointer",
-                            width: "80px",
-                            backgroundColor: "#fff",
-                          }}
-                        >
-                          <img src={img.src} alt={img.label} style={{ width: "100%", height: "45px", objectFit: "cover" }} />
-                          <span style={{ fontSize: "0.65rem" }} className="d-block text-truncate mt-1">{img.label}</span>
-                        </div>
-                      ))}
-                    </div>
+                  <div className="cp-form__full">
+                    <span className="cp-label">Imagen de evidencia</span>
+                    {selectorEvidencia}
                   </div>
                 </div>
               </div>
 
-              <div className="gk-modal-footer">
-                <button type="button" className="btn btn-secondary fw-bold" onClick={() => setModalNueva(false)}>
-                  Cancelar
-                </button>
-                <button type="submit" className="btn gk-btn-primary fw-bold px-4" disabled={enviando}>
-                  <i className="fa-solid fa-paper-plane me-1"></i>{enviando ? "Enviando…" : "Radicar Solicitud"}
+              <div className="cp-modal__foot">
+                <button type="button" className="cp-btn cp-btn--ghost" onClick={cerrarNueva}>Cancelar</button>
+                <button type="submit" className="cp-btn cp-btn--primary" disabled={enviando}>
+                  <i className="fa-solid fa-paper-plane"></i>{enviando ? "Enviando…" : "Radicar solicitud"}
                 </button>
               </div>
             </form>
@@ -694,90 +496,52 @@ export default function D_garantiasCliente() {
         </div>
       )}
 
-      {/* ── MODAL DETALLE (Ampliado con Evidencia, Bitácora e Historial) ──── */}
+      {/* ── MODAL DETALLE ── */}
       {modalDetalle && garantiaSel && (
-        <div className="gk-modal-overlay" onClick={cerrarDetalle}>
-          <div className="gk-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "650px" }}>
-            <div className={`gk-modal-header ${(ESTADO_CFG[garantiaSel.estado] || ESTADO_CFG.pendiente).modalClass}`}>
-              <div className="gk-modal-titulo">
-                <i className="bi bi-info-circle"></i>
-                <h5>Detalle de Garantía {garantiaSel.numero_orden}</h5>
-              </div>
-              <div className="gk-modal-acciones">
-                <img src={logoImg} alt="Kronos" className="gk-modal-logo" />
-                <button className="gk-modal-close" onClick={cerrarDetalle} aria-label="Cerrar">✕</button>
-              </div>
-            </div>
+        <div className="cp-modal-overlay" onClick={cerrarDetalle}>
+          <div className={`cp-modal cp-modal--sm cp-tone--${cfgSel.tono}`} onClick={(e) => e.stopPropagation()}>
+            {cabeceraModal("bi bi-info-circle", `Detalle de garantía ${garantiaSel.numero_orden}`, cerrarDetalle)}
 
-            <div className="gk-modal-body">
-              <div className="mb-3 border rounded overflow-hidden">
-                <div className="gk-modal-sub-head">
-                  <i className="fa-solid fa-list-check me-2"></i>Resumen de Reclamación
-                </div>
-                <div className="table-responsive">
-                  <table className="gk-table mb-0">
-                    <thead>
-                      <tr>
-                        <th>Producto</th>
-                        <th>Motivo</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td className="fw-bold">{garantiaSel.producto}</td>
-                        <td>{garantiaSel.motivo}</td>
-                      </tr>
-                    </tbody>
-                  </table>
+            <div className="cp-modal__body">
+              <div className="cp-bloque">
+                <div className="cp-bloque__head"><i className="fa-solid fa-list-check"></i>Resumen de reclamación</div>
+                <div className="cp-bloque__body">
+                  <p><strong>{garantiaSel.producto}</strong></p>
+                  <p className="cp-nota">{garantiaSel.motivo}</p>
                 </div>
               </div>
 
-              {/* Muestra Evidencia Fotográfica si existe */}
               {garantiaSel.imagen_nombre && (
-                <div className="mb-3 border rounded overflow-hidden">
-                  <div className="gk-modal-sub-head">
-                    <i className="fa-solid fa-image me-2"></i>Evidencia Adjunta
-                  </div>
-                  <div className="p-3 text-center">
+                <div className="cp-bloque">
+                  <div className="cp-bloque__head"><i className="fa-solid fa-image"></i>Evidencia adjunta</div>
+                  <div className="cp-bloque__body text-center">
                     {getSrcByNombre(garantiaSel.imagen_nombre) ? (
-                      <img
-                        src={getSrcByNombre(garantiaSel.imagen_nombre)}
-                        alt="Evidencia"
-                        className="img-fluid rounded border p-1"
-                        style={{ maxHeight: "180px" }}
-                      />
+                      <img src={getSrcByNombre(garantiaSel.imagen_nombre)} alt="Evidencia" />
                     ) : (
-                      <span className="text-muted small">Evidencia: {garantiaSel.imagen_nombre}</span>
+                      <span className="cp-nota">Evidencia: {garantiaSel.imagen_nombre}</span>
                     )}
                   </div>
                 </div>
               )}
 
-              <div className="mb-3 border rounded overflow-hidden">
-                <div className="gk-modal-sub-head">
-                  <i className="fa-solid fa-comment-dots me-2"></i>Observaciones del Equipo Técnico
-                </div>
-                <div className="p-3">
-                  <p className="m-0 small text-secondary">
-                    {garantiaSel.observacion || "Tu solicitud aún no tiene observaciones registradas."}
-                  </p>
+              <div className="cp-bloque">
+                <div className="cp-bloque__head"><i className="fa-solid fa-comment-dots"></i>Observaciones del equipo técnico</div>
+                <div className="cp-bloque__body">
+                  <p className="cp-nota">{garantiaSel.observacion || "Tu solicitud aún no tiene observaciones registradas."}</p>
                 </div>
               </div>
 
-              {/* Bitácora / Historial de Cambios */}
-              {garantiaSel.bitacora && garantiaSel.bitacora.length > 0 && (
-                <div className="mb-3 border rounded overflow-hidden">
-                  <div className="gk-modal-sub-head">
-                    <i className="fa-solid fa-clock-rotate-left me-2"></i>Historial de la Solicitud
-                  </div>
-                  <ul className="list-group list-group-flush small">
+              {garantiaSel.bitacora?.length > 0 && (
+                <div className="cp-bloque">
+                  <div className="cp-bloque__head"><i className="fa-solid fa-clock-rotate-left"></i>Historial de la solicitud</div>
+                  <ul className="cp-historial">
                     {garantiaSel.bitacora.map((b, idx) => (
-                      <li key={b.id || idx} className="list-group-item">
-                        <div className="d-flex justify-content-between align-items-center">
-                          <span className="fw-bold">{b.accion}</span>
-                          <span className="text-muted">{b.fecha ? new Date(b.fecha).toLocaleString("es-CO") : "—"}</span>
+                      <li key={b.id || idx}>
+                        <div className="cp-historial__fila">
+                          <span>{b.accion}</span>
+                          <span>{b.fecha ? new Date(b.fecha).toLocaleString("es-CO") : "—"}</span>
                         </div>
-                        <span className="text-secondary d-block">{b.detalle || b.observacion}</span>
+                        <span className="cp-nota">{b.detalle || b.observacion}</span>
                       </li>
                     ))}
                   </ul>
@@ -785,91 +549,44 @@ export default function D_garantiasCliente() {
               )}
             </div>
 
-            <div className="gk-modal-footer">
-              <button type="button" className="btn btn-secondary fw-bold" onClick={cerrarDetalle}>
-                Cerrar
-              </button>
+            <div className="cp-modal__foot">
+              <button type="button" className="cp-btn cp-btn--ghost" onClick={cerrarDetalle}>Cerrar</button>
             </div>
           </div>
         </div>
       )}
 
-      {/* ── MODAL EDICIÓN (Heredado de Archivo B) ─────────────────────────── */}
+      {/* ── MODAL EDICIÓN ── */}
       {modalEdicion && garantiaSel && (
-        <div className="gk-modal-overlay" onClick={() => setModalEdicion(false)}>
-          <div className="gk-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="gk-modal-header gk-modal-header--new">
-              <div className="gk-modal-titulo">
-                <i className="bi bi-pencil-square"></i>
-                <h5>Editar Solicitud #{garantiaSel.numero_orden}</h5>
-              </div>
-              <div className="gk-modal-acciones">
-                <img src={logoImg} alt="Kronos" className="gk-modal-logo" />
-                <button className="gk-modal-close" onClick={() => setModalEdicion(false)} aria-label="Cerrar">✕</button>
-              </div>
-            </div>
-
+        <div className="cp-modal-overlay" onClick={cerrarEdicion}>
+          <div className="cp-modal" onClick={(e) => e.stopPropagation()}>
+            {cabeceraModal("bi bi-pencil-square", `Editar solicitud #${garantiaSel.numero_orden}`, cerrarEdicion)}
             <form onSubmit={guardarEdicion} style={{ display: "contents" }}>
-              <div className="gk-modal-body">
-                <div className="row g-3">
-                  <div className="col-12">
-                    <label className="form-label fw-bold gk-moro small">Motivo del Reclamo *</label>
-                    <textarea
-                      className="form-control"
-                      rows="3"
-                      value={motivo}
-                      onChange={(e) => setMotivo(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div className="col-12">
-                    <label className="form-label fw-bold gk-moro small">Agregar Observación</label>
-                    <textarea
-                      className="form-control"
-                      rows="2"
-                      value={observacion}
-                      onChange={(e) => setObservacion(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="col-12">
-                    <label className="form-label fw-bold gk-moro small">Cambiar Imagen Evidencia</label>
-                    <div className="d-flex gap-2 flex-wrap p-2 border rounded bg-light" style={{ maxHeight: "120px", overflowY: "auto" }}>
-                      {IMAGENES_EVIDENCIA.map((img) => (
-                        <div
-                          key={img.nombre}
-                          onClick={() => setImagenSel(img.nombre)}
-                          className="text-center p-1 rounded"
-                          style={{
-                            border: imagenSel === img.nombre ? "2px solid #E8600C" : "1px solid #ddd",
-                            cursor: "pointer",
-                            width: "70px",
-                            backgroundColor: "#fff",
-                          }}
-                        >
-                          <img src={img.src} alt={img.label} style={{ width: "100%", height: "40px", objectFit: "cover" }} />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+              <div className="cp-modal__body">
+                <div>
+                  <label htmlFor="cp-edit-motivo" className="cp-label">Motivo del reclamo *</label>
+                  <textarea className="form-control" id="cp-edit-motivo" rows="3" value={motivo} onChange={(e) => setMotivo(e.target.value)} required />
+                </div>
+                <div>
+                  <label htmlFor="cp-edit-obs" className="cp-label">Agregar observación</label>
+                  <textarea className="form-control" id="cp-edit-obs" rows="2" value={observacion} onChange={(e) => setObservacion(e.target.value)} />
+                </div>
+                <div>
+                  <span className="cp-label">Cambiar imagen de evidencia</span>
+                  {selectorEvidencia}
                 </div>
               </div>
 
-              <div className="gk-modal-footer">
-                <button type="button" className="btn btn-secondary fw-bold" onClick={() => setModalEdicion(false)}>
-                  Cancelar
-                </button>
-                <button type="submit" className="btn gk-btn-primary fw-bold px-4" disabled={enviando}>
-                  {enviando ? "Guardando…" : "Guardar Cambios"}
+              <div className="cp-modal__foot">
+                <button type="button" className="cp-btn cp-btn--ghost" onClick={cerrarEdicion}>Cancelar</button>
+                <button type="submit" className="cp-btn cp-btn--primary" disabled={enviando}>
+                  {enviando ? "Guardando…" : "Guardar cambios"}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
-
-      {hayModal && <div className="modal-backdrop fade show" style={{ zIndex: 1040 }} />}
-    </div>
+    </ClienteLayout>
   );
 }

@@ -343,38 +343,6 @@ h1, h2, h3 {
     margin-left: auto;
 }
 
-.nav-principal__usuario {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-}
-
-.nav-principal__usuario-nombre {
-    color: var(--texto);
-    font-weight: 600;
-    font-size: 0.92rem;
-    max-width: 160px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-@media (max-width: 860px) {
-    .nav-principal__usuario-nombre {
-        display: none;
-    }
-}
-
-.menu-movil__usuario {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 14px 20px 0;
-    color: var(--texto);
-    font-weight: 600;
-    font-size: 0.92rem;
-}
-
 .nav-toggle {
     display: none;
     flex-direction: column;

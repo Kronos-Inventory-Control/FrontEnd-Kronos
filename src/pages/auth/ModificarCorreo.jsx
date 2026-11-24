@@ -1,40 +1,56 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import logoImg from "../../assets/img/logo.png";
-import { cambiarCorreoApi } from "../../api/authApi";
+import { cambiarCorreoApi, confirmarCorreoApi } from "../../api/authApi";
 import { useAuth } from "../../context/AuthContext";
 import "../../assets/css/M_index.css";
 import "../../assets/css/recuperacion.css";
 
 /**
- * Recuperación de contraseña · "ya no tengo acceso a mi correo"
- * (convertido desde pagesLogin/modificarCorreo.html).
+ * Recuperación de cuenta · cambiar el correo asociado.
  *
- * El HTML original pedía "Usuario (NIT)" + correo nuevo y no hacía
- * nada real — y de hecho, sin backend propio, no hay forma segura de
- * verificar "sí, esta persona es dueña de esta cuenta" a partir de
- * solo un NIT escrito a mano.
- *
- * Lo que SÍ se puede hacer de forma segura y real con Supabase: esta
- * página funciona cuando la persona ya tiene una sesión activa —ya
- * sea porque inició sesión normal, o porque viene de hacer clic en el
- * enlace de recuperación (Supabase la deja autenticada temporalmente
- * en /cambiar-contrasena, y desde ahí puede entrar aquí sin salir de
- * esa sesión)—. Con sesión activa, POST /auth/change-email
- * le manda un correo de confirmación a la dirección NUEVA; el cambio
- * solo queda hecho cuando la persona confirma desde ese correo.
- *
- * Si no hay sesión activa, se avisa que hace falta iniciar sesión (o
- * venir del enlace de recuperación) en vez de fingir que el cambio
- * ya se hizo.
+ * Dos usos en la misma página:
+ *  1. Solicitud (con sesión activa): la persona digita el correo NUEVO y el
+ *     backend (POST /auth/change-email) envía a esa dirección un correo de
+ *     confirmación. El correo de la cuenta NO cambia hasta abrir ese enlace.
+ *  2. Confirmación: el enlace del correo vuelve aquí con ?token=...; la
+ *     página lo valida con POST /auth/confirm-email y avisa el resultado.
  */
 export default function ModificarCorreo() {
   const navigate = useNavigate();
-  const { usuario, recargarPerfil } = useAuth();
+  const { usuario } = useAuth();
+  const token = new URLSearchParams(window.location.search).get("token");
+  const confirmando = useRef(false);
   const [correo, setCorreo] = useState("");
   const [correoConfirmar, setCorreoConfirmar] = useState("");
   const [enviando, setEnviando] = useState(false);
+
+  // Si se llega desde el enlace del correo, se confirma el cambio de una vez.
+  useEffect(() => {
+    if (!token || confirmando.current) return;
+    confirmando.current = true;
+    confirmarCorreoApi(token)
+      .then(() =>
+        Swal.fire({
+          title: "Correo confirmado",
+          text: "Desde ahora inicia sesión con tu nuevo correo.",
+          icon: "success",
+          confirmButtonColor: "#E8600C",
+          confirmButtonText: "Entendido",
+        })
+      )
+      .catch((error) =>
+        Swal.fire({
+          title: "No se pudo confirmar el correo",
+          text: error.message || "El enlace pudo haber vencido. Solicita el cambio de nuevo.",
+          icon: "error",
+          confirmButtonColor: "#E8600C",
+          confirmButtonText: "Entendido",
+        })
+      )
+      .finally(() => navigate("/", { replace: true }));
+  }, [token, navigate]);
 
   const handleSubmit = async (evento) => {
     evento.preventDefault();
@@ -50,7 +66,7 @@ export default function ModificarCorreo() {
       return;
     }
 
-    if (correo !== correoConfirmar) {
+    if (correo.trim().toLowerCase() !== correoConfirmar.trim().toLowerCase()) {
       Swal.fire({
         title: "Los correos no coinciden",
         text: "Revisa que ambos campos tengan la misma dirección.",
@@ -64,10 +80,9 @@ export default function ModificarCorreo() {
     setEnviando(true);
     try {
       await cambiarCorreoApi(correo);
-      await recargarPerfil();
       await Swal.fire({
-        title: "Correo actualizado",
-        text: "Desde ahora inicia sesión con tu nuevo correo.",
+        title: "Revisa tu nuevo correo",
+        text: `Enviamos un enlace de confirmación a ${correo.trim()}. El cambio se aplica cuando lo abras.`,
         icon: "success",
         confirmButtonColor: "#E8600C",
         confirmButtonText: "Entendido",
@@ -75,7 +90,7 @@ export default function ModificarCorreo() {
       navigate("/");
     } catch (error) {
       Swal.fire({
-        title: "No se pudo actualizar el correo",
+        title: "No se pudo enviar la confirmación",
         text: error.message || "Inténtalo de nuevo en unos minutos.",
         icon: "error",
         confirmButtonColor: "#E8600C",
@@ -93,14 +108,14 @@ export default function ModificarCorreo() {
           <img src={logoImg} alt="Kronos" className="acceso-brand__logo" />
         </div>
 
-        <Link to="/restablecimiento-contrasena" className="enlace-boton">
+        <Link to="/recuperar-contrasena" className="enlace-boton">
           <i className="bi bi-chevron-double-left"></i> Volver
         </Link>
 
         <div className="recuperacion-encabezado">
           <h1>Actualizar correo electrónico</h1>
           <p className="subtitulo-fuerte">
-            Si ya no tiene acceso a su correo electrónico, complete el formulario para actualizar la dirección de correo asociada a su cuenta.
+            Escriba el nuevo correo de su cuenta. Le enviaremos un enlace de confirmación a esa dirección.
           </p>
         </div>
 
@@ -140,8 +155,8 @@ export default function ModificarCorreo() {
 
           <button type="submit" className="btn-primario--full" disabled={enviando}>
             {enviando
-              ? "Actualizando…"
-              : <><i className="fa-solid fa-arrow-rotate-right"></i> Actualización de correo electrónico <i className="fa-solid fa-arrow-rotate-left"></i></>}
+              ? "Enviando…"
+              : <><i className="bi bi-envelope-check"></i> Enviar confirmación al nuevo correo</>}
           </button>
         </form>
       </div>
