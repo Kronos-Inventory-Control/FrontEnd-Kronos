@@ -491,3 +491,17 @@
         padding: 1.5rem 1.25rem;
     }
 }
+
+/* ---------- Código de verificación (6 dígitos) ---------- */
+
+.pantalla-recuperacion .campo input.input-codigo {
+    text-align: center;
+    font-size: 1.6rem;
+    letter-spacing: 0.5em;
+    padding-left: 0.5em; /* compensa el espaciado final para que se vea centrado */
+    font-variant-numeric: tabular-nums;
+}
+
+.pantalla-recuperacion .campo input.input-codigo::placeholder {
+    letter-spacing: 0.5em;
+}

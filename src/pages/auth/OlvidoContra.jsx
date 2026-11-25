@@ -10,9 +10,9 @@ import "../../assets/css/recuperacion.css";
  * Recuperación de contraseña · paso 1.
  *
  * La persona digita su correo y el backend (POST /auth/forgot-password)
- * le envía a ESE correo un enlace con un token de un solo uso. El enlace
- * abre /cambiar-contrasena?token=..., donde se escribe la nueva clave.
- * Por seguridad el backend responde igual exista o no la cuenta.
+ * le envía a ESE correo un código de 6 dígitos. El código se escribe en el
+ * paso 2 (/restablecimiento-contrasena). Por seguridad el backend responde
+ * igual exista o no la cuenta.
  */
 export default function OlvidoContra() {
   const navigate = useNavigate();
@@ -47,7 +47,7 @@ export default function OlvidoContra() {
 
           <h1>Recuperación de contraseña</h1>
           <p className="olvido-form__texto">
-            Escribe el correo de tu cuenta y te enviaremos un enlace para crear una nueva contraseña.
+            Escribe el correo de tu cuenta y te enviaremos un código de 6 dígitos para crear una nueva contraseña.
           </p>
 
           <form onSubmit={handleSubmit}>
@@ -63,7 +63,7 @@ export default function OlvidoContra() {
             />
 
             <button type="submit" className="btn-primario--full" disabled={enviando}>
-              {enviando ? "Enviando…" : "Enviar enlace al correo"} <i className="bi bi-arrow-right"></i>
+              {enviando ? "Enviando…" : "Enviar código al correo"} <i className="bi bi-arrow-right"></i>
             </button>
           </form>
 

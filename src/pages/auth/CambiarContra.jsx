@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import logoImg from "../../assets/img/logo.png";
 import { cambiarPasswordApi, restablecerPasswordApi } from "../../api/authApi";
@@ -7,23 +7,22 @@ import { useAuth } from "../../context/AuthContext";
 import "../../assets/css/M_index.css";
 import "../../assets/css/recuperacion.css";
 
+const MIN_PASSWORD = 12; // igual que el backend (MIN_PASSWORD_LENGTH)
+
 /**
- * Recuperación de contraseña · paso final: nueva contraseña
- * (convertido desde pagesLogin/cambiarContra.html).
+ * Recuperación de contraseña · paso 3: nueva contraseña.
  *
- * Esta es la página a la que Supabase redirige de verdad (ver
- * `redirectTo` en OlvidoContra.jsx) cuando la persona hace clic en el
- * enlace de su correo. En ese momento ya queda con una sesión de
- * recuperación activa — por eso el HTML original pedía "Usuario" y
- * "PIN" (para identificar a la persona), pero aquí Supabase YA sabe
- * quién es gracias a esa sesión, así que esos dos campos sobraban y
- * se quitaron. Solo falta pedir la contraseña nueva y llamar a
- * POST /auth/change-password o /auth/reset-password.
+ * Llega aquí desde /restablecimiento-contrasena con el permiso de corta
+ * duración (`resetToken`) que el backend entrega al verificar el código:
+ * se guarda con POST /auth/reset-password. Si la persona ya tiene sesión
+ * y entra sin permiso, se usa POST /auth/change-password.
  */
 export default function CambiarContra() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { usuario, cargandoSesion } = useAuth();
-  const hayToken = new URLSearchParams(window.location.search).has("token");
+  const resetToken = location.state?.resetToken;
+  const hayToken = Boolean(resetToken);
   const [nuevaContra, setNuevaContra] = useState("");
   const [confirmarContra, setConfirmarContra] = useState("");
   const [guardando, setGuardando] = useState(false);
@@ -31,10 +30,10 @@ export default function CambiarContra() {
   const handleSubmit = async (evento) => {
     evento.preventDefault();
 
-    if (nuevaContra.length < 8) {
+    if (nuevaContra.length < MIN_PASSWORD) {
       Swal.fire({
         title: "Contraseña muy corta",
-        text: "Usa al menos 8 caracteres.",
+        text: `Usa al menos ${MIN_PASSWORD} caracteres.`,
         icon: "warning",
         confirmButtonColor: "#E8600C",
         confirmButtonText: "Entendido",
@@ -55,9 +54,8 @@ export default function CambiarContra() {
 
     setGuardando(true);
     try {
-      // Con el enlace del correo llega un token; si no, se usa la sesión activa.
-      const token = new URLSearchParams(window.location.search).get("token");
-      if (token) await restablecerPasswordApi(token, nuevaContra);
+      // Con el código verificado hay un permiso; si no, se usa la sesión activa.
+      if (resetToken) await restablecerPasswordApi(resetToken, nuevaContra);
       else await cambiarPasswordApi(nuevaContra);
 
       await Swal.fire({
@@ -73,7 +71,7 @@ export default function CambiarContra() {
         title: "No se pudo cambiar la contraseña",
         text:
           error.message ||
-          "El enlace pudo haber expirado. Vuelve a solicitar la recuperación.",
+          "La verificación pudo haber vencido. Vuelve a solicitar la recuperación.",
         icon: "error",
         confirmButtonColor: "#E8600C",
         confirmButtonText: "Entendido",
@@ -90,7 +88,7 @@ export default function CambiarContra() {
           <img src={logoImg} alt="Kronos" className="acceso-brand__logo" />
         </div>
 
-        <Link to="/restablecimiento-contrasena" className="enlace-boton">
+        <Link to="/recuperar-contrasena" className="enlace-boton">
           <i className="bi bi-chevron-double-left"></i> Volver
         </Link>
 
@@ -105,11 +103,11 @@ export default function CambiarContra() {
           <div className="bloque-ayuda">
             <i className="bi bi-exclamation-triangle"></i>
             <p>
-              Para cambiar tu contraseña abre el enlace que enviamos a tu correo.
+              Para cambiar tu contraseña primero verifica el código que enviamos a tu correo.
               Si no lo tienes o ya venció, solicita uno nuevo.
             </p>
             <Link to="/recuperar-contrasena" className="btn-primario--full btn-primario--compacto">
-              Solicitar un nuevo enlace
+              Solicitar un nuevo código
             </Link>
           </div>
         )}
@@ -122,7 +120,7 @@ export default function CambiarContra() {
               id="nuevaContra"
               value={nuevaContra}
               onChange={(e) => setNuevaContra(e.target.value)}
-              minLength={6}
+              minLength={MIN_PASSWORD}
               placeholder="Ingrese su nueva contraseña"
               required
             />
@@ -135,7 +133,7 @@ export default function CambiarContra() {
               id="confirmarContra"
               value={confirmarContra}
               onChange={(e) => setConfirmarContra(e.target.value)}
-              minLength={6}
+              minLength={MIN_PASSWORD}
               placeholder="Repita su nueva contraseña"
               required
             />

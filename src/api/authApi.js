@@ -35,39 +35,49 @@ export function cambiarPasswordApi(nueva) {
 }
 
 /**
- * Pide cambiar el correo de la cuenta (POST /auth/change-email). El backend
- * envía un correo de confirmación a la dirección NUEVA digitada; el cambio
- * solo queda hecho cuando la persona abre ese enlace.
+ * Cambio de correo, en dos pasos. NO requiere sesión: la persona demuestra
+ * quién es con su cédula y su contraseña (sirve aunque ya no tenga acceso al
+ * correo viejo).
+ *  1. POST /auth/change-email {identificacion, password, correo}: el backend
+ *     envía un código de 6 dígitos al correo NUEVO.
+ *  2. POST /auth/confirm-email {identificacion, codigo}: si el código es
+ *     correcto, el correo de la cuenta cambia.
  */
-export function cambiarCorreoApi(correo) {
+export function cambiarCorreoApi(identificacion, password, correo) {
   return apiFetch("/auth/change-email", {
     metodo: "POST",
-    cuerpo: {
-      correo: correo.trim().toLowerCase(),
-      urlConfirmar: `${window.location.origin}/modificar-correo`,
-    },
+    cuerpo: { identificacion: Number(identificacion), password, correo: correo.trim().toLowerCase() },
+    autenticada: false,
   });
 }
 
-/** Confirma el cambio de correo con el token que llegó en el enlace (POST /auth/confirm-email). */
-export function confirmarCorreoApi(token) {
-  return apiFetch("/auth/confirm-email", { metodo: "POST", cuerpo: { token }, autenticada: false });
+export function confirmarCorreoApi(identificacion, codigo) {
+  return apiFetch("/auth/confirm-email", {
+    metodo: "POST",
+    cuerpo: { identificacion: Number(identificacion), codigo },
+    autenticada: false,
+  });
 }
 
 /**
- * Pide al backend que envíe al correo digitado el enlace para restablecer la
- * contraseña (POST /auth/forgot-password). El backend arma y manda el correo;
- * `urlRestablecer` es la página del front a la que debe apuntar el enlace
- * (se le agrega ?token=...). Siempre responde igual exista o no el correo,
- * para no revelar qué cuentas están registradas.
+ * Recuperación de contraseña, en tres pasos:
+ *  1. POST /auth/forgot-password {correo}: envía un código de 6 dígitos al
+ *     correo. Responde igual exista o no la cuenta (no revela cuentas).
+ *  2. POST /auth/verify-reset-code {correo, codigo}: devuelve { reset_token }.
+ *  3. POST /auth/reset-password {token, nueva}: guarda la nueva contraseña.
  */
 export function olvidoPasswordApi(correo) {
   return apiFetch("/auth/forgot-password", {
     metodo: "POST",
-    cuerpo: {
-      correo: correo.trim().toLowerCase(),
-      urlRestablecer: `${window.location.origin}/cambiar-contrasena`,
-    },
+    cuerpo: { correo: correo.trim().toLowerCase() },
+    autenticada: false,
+  });
+}
+
+export function verificarCodigoRecuperacionApi(correo, codigo) {
+  return apiFetch("/auth/verify-reset-code", {
+    metodo: "POST",
+    cuerpo: { correo: correo.trim().toLowerCase(), codigo },
     autenticada: false,
   });
 }
