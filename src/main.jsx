@@ -1,3 +1,6 @@
+/**
+ * Punto de entrada · monta React con el enrutador y el proveedor de sesión.
+ */
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";

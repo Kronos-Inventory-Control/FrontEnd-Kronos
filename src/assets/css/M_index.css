@@ -1632,46 +1632,32 @@ h1, h2, h3 {
    panel del jefe.
    ========================================================== */
 
-/* ---------- 1) ASIDE DE CLIENTES (categorías) ---------- */
-/* Su alto lo da el contenido y se estira junto con la columna de
-   productos: si hay más productos, el aside se alarga con ellos. */
+/* ---------- 1) ASIDE DE CLIENTES (categorías): sigue el scroll ---------- */
+/* Mide solo lo que mide su contenido y se queda pegado bajo el encabezado mientras se baja
+   por la página. Si el menú fuera más alto que la pantalla, tiene scroll interno. */
 aside.barra-lateral {
   min-height: 0 !important;        /* anula el 500vh de panel-base.css */
   height: auto !important;
   width: auto !important;          /* ocupa la columna de 260px del grid */
   background: transparent !important;
-  position: static;
-  align-self: stretch;             /* mismo alto que la zona de productos */
-  padding-right: 18px;
-  border-right: 1px solid var(--borde);
+  border-right: 0;
+  padding-right: 0;
+  align-self: start;               /* necesario: si se estira, el sticky no tiene recorrido */
+  position: sticky;
+  top: 100px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
-/* Celular / tablet: el aside pasa arriba del catálogo, sin línea. */
+/* Celular / tablet: el menú pasa arriba del catálogo y deja de seguir el scroll. */
 @media (max-width: 960px) {
   aside.barra-lateral {
-    align-self: auto;
-    padding-right: 0;
-    border-right: 0;
+    position: static;
+    max-height: none;
+    overflow: visible;
   }
 }
-
-/* Si prefieres que el aside mida solo lo que mide su contenido y
-   te siga mientras haces scroll (en vez de estirarse), cambia el
-   bloque de arriba por esto:
-
-   aside.barra-lateral {
-     min-height: 0 !important;
-     height: auto !important;
-     width: auto !important;
-     background: transparent !important;
-     border-right: 0;
-     align-self: start;
-     position: sticky;
-     top: 92px;
-     max-height: calc(100vh - 110px);
-     overflow-y: auto;
-   }
-*/
 
 /* ---------- 2) CARRITO (panel lateral) ---------- */
 aside.carrito-panel {
@@ -1740,4 +1726,54 @@ aside.carrito-panel .carrito-panel__footer .btn-primario:disabled {
         padding: 24px 16px;
         gap: 18px;
     }
+}
+
+/* ==========================================================================
+   Carrusel de productos (components/CarruselProductos.jsx)
+   ========================================================================== */
+.carrusel-productos { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+/* La barra con el contador y las flechas se queda bajo el encabezado al hacer scroll. */
+.carrusel-productos__barra {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  position: sticky; top: 92px; z-index: 5; padding: 8px 0;
+  background: var(--bg);           /* tapa lo que pasa por detrás */
+}
+.carrusel-productos__contador { font-family: var(--fuente-mono); font-size: 0.78rem; color: var(--texto-muted); }
+.carrusel-productos__controles { display: flex; gap: 8px; }
+.carrusel-productos__flecha {
+  width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; border: 1px solid var(--borde); background: var(--bg-elevada); color: var(--texto);
+  cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+.carrusel-productos__flecha:hover:not(:disabled) { background: var(--acento); border-color: var(--acento); color: #fff; }
+.carrusel-productos__flecha:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* La pista: una sola fila que se desplaza de lado, con encaje suave entre tarjetas. */
+.carrusel-productos__pista {
+  display: flex; gap: 20px; overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; scroll-behavior: smooth; overscroll-behavior-x: contain;
+  padding: 4px 2px 14px; scrollbar-width: thin;
+}
+.carrusel-productos__pista:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; border-radius: var(--radio-m); }
+.carrusel-productos__pista > .tarjeta-producto { flex: 0 0 clamp(210px, 23%, 260px); scroll-snap-align: start; }
+
+@media (max-width: 600px) {
+  .carrusel-productos__pista > .tarjeta-producto { flex-basis: 72%; }
+}
+
+/* ===== Franja de confianza (ahora dentro de la columna principal): se adapta a pantallas pequeñas ===== */
+@media (max-width: 992px) {
+  .franja-confianza { grid-template-columns: repeat(2, 1fr); padding: 28px 20px; gap: 22px; }
+}
+@media (max-width: 520px) {
+  .franja-confianza { grid-template-columns: 1fr; padding: 24px 16px; gap: 18px; }
+}
+
+/* La franja de confianza dentro de la columna principal se muestra como una tarjeta. */
+.zona-principal .franja-confianza {
+    margin: 36px 0 0;
+    border: 1px solid var(--borde);
+    border-radius: var(--radio-m);
+    padding: 26px 24px;
 }

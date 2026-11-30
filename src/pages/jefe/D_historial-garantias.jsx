@@ -3,6 +3,7 @@ import "../../assets/css/D_garantia-jefe.css";
 import "../../assets/css/D_garantia-modales.css";
 import logo from "../../assets/img/logo.png";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
+import EvidenciaGarantia from "../../components/EvidenciaGarantia";
 
 /**
  * Garantías · Historial — registro acumulativo de garantías ya
@@ -29,7 +30,7 @@ const mensajePorEstado = (garantia) => {
   return "Su solicitud de garantía ha sido revisada y no procede.";
 };
 
-// Traduce el estado guardado en Supabase a la clase CSS de color del
+// Traduce el estado guardado a la clase CSS de color del
 // badge (.badge-status-comic.aprobado/.rechazado/.revision/.no-aplica
 // definidas en D_garantia-jefe.css), ya que los nombres de estado en
 // la base de datos (aprobada, en_revision, cancelada...) no coinciden
@@ -43,7 +44,7 @@ const claseBadgeEstado = (estado) => {
 };
 
 function D_historialGarantias() {
-  // Mantener Hook y Endpoint/Tabla original del Archivo A
+  // Garantías (se actualizan solas)
   const { datos: garantias, cargando, error } = useRealtimeTable("garantias", {
     orderBy: "fecha",
     ascending: false,
@@ -241,6 +242,12 @@ function D_historialGarantias() {
                       <div className="gm-dato gm-dato--ancho">
                         <small>Motivo del reclamo</small>
                         <span className="fw-normal">{seleccionado.motivo}</span>
+                      </div>
+                    )}
+                    {seleccionado?.evidencia_url && (
+                      <div className="gm-dato gm-dato--ancho">
+                        <small>Foto de evidencia</small>
+                        <EvidenciaGarantia garantia={seleccionado} />
                       </div>
                     )}
                   </div>

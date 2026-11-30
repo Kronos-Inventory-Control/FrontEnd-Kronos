@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Swal from "sweetalert2";
 import "../../assets/css/M_salidas.css";
-import { db } from "../../api/db";
+import { registrarSalidaApi } from "../../api/inventarioApi";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
 import { useCategorias } from "../../hooks/useCategorias";
 import { useAuth } from "../../context/AuthContext";
@@ -26,7 +26,7 @@ const ESTADO_INICIAL = {
 function M_salida() {
   const [form, setForm] = useState(ESTADO_INICIAL);
   const [guardando, setGuardando] = useState(false);
-  const { datos: productos } = useRealtimeTable("productos");
+  const { datos: productos } = useRealtimeTable("materiales");
   // Mismas categorías (en tiempo real) que Stock y Entradas
   const { categorias } = useCategorias();
   const { perfil, usuario } = useAuth();
@@ -78,15 +78,14 @@ function M_salida() {
     try {
       // El backend descuenta el stock al registrar la salida (misma transacción).
       const responsable = form.responsable.trim() || perfil?.nombre || usuario?.email || "Jefe";
-      // API: POST /movimientos  ->  backend/app/api/v1/movimientos.py
-      const { error: errorMovimiento } = await db.from("movimientos").insert({
-        producto_id: producto.id,
-        tipo: "salida",
+      // API: POST /movimientos/salidas  ->  backend/app/api/v1/movimientos.py
+      // Descuenta el stock y guarda el movimiento «salida»; si la cantidad supera el stock responde 409.
+      await registrarSalidaApi({
+        idMaterial: producto.id,
         cantidad,
-        motivo: `Salida de material${form.marca ? ` · Marca: ${form.marca}` : ""}${form.modelo ? ` · Modelo: ${form.modelo}` : ""}`,
         responsable,
+        motivo: `Salida de material${form.marca ? ` · Marca: ${form.marca}` : ""}${form.modelo ? ` · Modelo: ${form.modelo}` : ""}`,
       });
-      if (errorMovimiento) throw errorMovimiento;
 
       Swal.fire({
         title: "¡Salida registrada!",

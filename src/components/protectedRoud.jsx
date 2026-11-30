@@ -1,20 +1,9 @@
+/**
+ * Ruta protegida · deja pasar solo a quien tiene sesión y el rol permitido; si no, lo lleva a su panel o al inicio.
+ */
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
-/**
- * Punto único de protección de rutas privadas.
- *
- * Ahora sí valida sesión real de Supabase (vía AuthContext):
- *   1. Mientras se resuelve la sesión inicial -> pantalla de carga breve.
- *   2. Sin sesión -> redirige SIEMPRE a "/" (página principal, M_index).
- *      Esto cubre cerrar sesión desde cualquier panel (jefe, proveedor
- *      o cliente), que la sesión expire, o que se cierre en otra pestaña.
- *   3. Con `allowedRoles`, si el rol del perfil no está en la lista ->
- *      redirige a la home de su propio rol (o a "/" si no se reconoce).
- *   4. Todo correcto -> renderiza la ruta hija (<Outlet/>).
- *
- * `allowedRoles` es opcional: si no se pasa, solo exige estar logueado.
- */
 function ProtectedRoute({ allowedRoles }) {
   const { usuario, rol, cargandoSesion } = useAuth();
 

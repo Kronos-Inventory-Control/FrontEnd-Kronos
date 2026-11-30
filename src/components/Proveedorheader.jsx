@@ -1,22 +1,18 @@
+/**
+ * Encabezado del proveedor · nombre (abre Mi perfil), tema claro/oscuro y cerrar sesión.
+ */
 import { useEffect, useState } from "react";
 import logo from "../assets/img/logo.png";
 import { useAuth } from "../context/AuthContext";
 import useCerrarSesion from "../hooks/useCerrarSesion";
+import ModalPerfil from "./ModalPerfil";
 
 const CLAVE_TEMA = "kronos-theme";
 
-/**
- * Barra superior del portal de proveedor.
- *
- * A diferencia de la maqueta original (que recibía `usuario` fijo por
- * prop y hacía `window.location.href = '/login'` a mano), aquí usa
- * AuthContext real: nombre del perfil logueado y el hook
- * `useCerrarSesion()` (mismo que Navbar.jsx en el panel del jefe), que
- * al salir deja a la persona en la página principal ("/").
- */
 export default function Proveedorheader() {
   const { usuario, perfil } = useAuth();
   const handleLogout = useCerrarSesion();
+  const [perfilAbierto, setPerfilAbierto] = useState(false);
   const nombreMostrado = perfil?.nombre || usuario?.email || "Proveedor";
 
   const [tema, setTema] = useState(() => localStorage.getItem(CLAVE_TEMA) || "dark");
@@ -32,10 +28,16 @@ export default function Proveedorheader() {
 
   return (
     <header>
-      <div className="nombreUsuario">
+      <button
+        type="button"
+        className="nombreUsuario"
+        title="Mi perfil"
+        onClick={() => setPerfilAbierto(true)}
+        style={{ background: "none", border: 0, cursor: "pointer", font: "inherit" }}
+      >
         <i className="bi bi-person-circle"></i>
         <span>{nombreMostrado}</span>
-      </div>
+      </button>
 
       <div className="d-flex align-items-center gap-2">
         <img src={logo} alt="Kronos Inventory Control" className="logo-header" />
@@ -54,6 +56,7 @@ export default function Proveedorheader() {
           <i className="bi bi-box-arrow-right"></i>
         </a>
       </div>
+      <ModalPerfil abierto={perfilAbierto} alCerrar={() => setPerfilAbierto(false)} />
     </header>
   );
 }

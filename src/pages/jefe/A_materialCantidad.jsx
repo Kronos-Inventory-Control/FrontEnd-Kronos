@@ -1,3 +1,6 @@
+/**
+ * Material y cantidad · el jefe arma y envía órdenes de compra a un proveedor. Usa /ordenes-compra.
+ */
 import { useMemo, useState } from "react";
 import { Modal } from "bootstrap";
 import Swal from "sweetalert2";
@@ -6,18 +9,9 @@ import logo from "../../assets/img/logo.png";
 import { db } from "../../api/db";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
 
-/**
- * Órdenes de Compra · Asociar Materiales / Generar Orden.
- *
- * Conectado en tiempo real a `productos` (catálogo con stock real) y a
- * `proveedores` (solo se listan los `activo = true`, según la sección 6
- * del prompt: "carga en tiempo real únicamente los proveedores
- * activos"). Al confirmar, se inserta una fila en `ordenes_compra` por
- * cada material del carrito, con `origen: "interno"`.
- */
 
 function A_materialCantidad() {
-  const { datos: productos, cargando: cargandoProductos } = useRealtimeTable("productos", {
+  const { datos: productos, cargando: cargandoProductos } = useRealtimeTable("materiales", {
     orderBy: "nombre",
     ascending: true,
   });
@@ -69,7 +63,7 @@ function A_materialCantidad() {
         icon: "warning",
         title: "Faltan proveedores",
         text: "Selecciona un proveedor para cada material antes de confirmar.",
-        confirmButtonColor: "#933c9e",
+        confirmButtonColor: "#E8600C",
       });
       return;
     }
@@ -101,14 +95,14 @@ function A_materialCantidad() {
         icon: "success",
         title: "¡Orden Enviada!",
         text: "La orden de compra ha sido generada y asociada a los proveedores seleccionados.",
-        confirmButtonColor: "#8d86c9",
+        confirmButtonColor: "#E8600C",
       });
 
       setCarrito([]);
       setProveedorPorMaterial({});
       setCantidades({});
     } catch (error) {
-      Swal.fire({ icon: "error", title: "No se pudo generar la orden", text: error.message, confirmButtonColor: "#933c9e" });
+      Swal.fire({ icon: "error", title: "No se pudo generar la orden", text: error.message, confirmButtonColor: "#E8600C" });
     } finally {
       setEnviando(false);
     }

@@ -2,8 +2,7 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import logoImg from "../../assets/img/logo.png";
-import { cambiarPasswordApi, restablecerPasswordApi } from "../../api/authApi";
-import { useAuth } from "../../context/AuthContext";
+import { restablecerPasswordApi } from "../../api/authApi";
 import "../../assets/css/M_index.css";
 import "../../assets/css/recuperacion.css";
 
@@ -14,13 +13,12 @@ const MIN_PASSWORD = 12; // igual que el backend (MIN_PASSWORD_LENGTH)
  *
  * Llega aquí desde /restablecimiento-contrasena con el permiso de corta
  * duración (`resetToken`) que el backend entrega al verificar el código:
- * se guarda con POST /auth/reset-password. Si la persona ya tiene sesión
- * y entra sin permiso, se usa POST /auth/change-password.
+ * se guarda con POST /auth/reset-password. Quien ya tiene sesión cambia su
+ * contraseña desde «Mi perfil» (POST /auth/change-password, pide la actual).
  */
 export default function CambiarContra() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { usuario, cargandoSesion } = useAuth();
   const resetToken = location.state?.resetToken;
   const hayToken = Boolean(resetToken);
   const [nuevaContra, setNuevaContra] = useState("");
@@ -52,11 +50,20 @@ export default function CambiarContra() {
       return;
     }
 
+    if (!resetToken) {
+      Swal.fire({
+        title: "Falta verificar el código",
+        text: "Solicita el código de recuperación en tu correo, o cambia tu contraseña desde «Mi perfil».",
+        icon: "warning",
+        confirmButtonColor: "#E8600C",
+        confirmButtonText: "Entendido",
+      });
+      return;
+    }
+
     setGuardando(true);
     try {
-      // Con el código verificado hay un permiso; si no, se usa la sesión activa.
-      if (resetToken) await restablecerPasswordApi(resetToken, nuevaContra);
-      else await cambiarPasswordApi(nuevaContra);
+      await restablecerPasswordApi(resetToken, nuevaContra);
 
       await Swal.fire({
         title: "¡Contraseña actualizada!",
@@ -99,7 +106,7 @@ export default function CambiarContra() {
         </div>
 
         {/* Sin enlace de recuperación ni sesión el cambio no es posible: se avisa antes de llenar el formulario */}
-        {!cargandoSesion && !usuario && !hayToken && (
+        {!hayToken && (
           <div className="bloque-ayuda">
             <i className="bi bi-exclamation-triangle"></i>
             <p>

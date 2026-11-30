@@ -1,3 +1,6 @@
+/**
+ * Solicitudes de garantía · el jefe gestiona las solicitudes de clientes y los reclamos a proveedores. Usa /garantias.
+ */
 import { useMemo, useState } from "react";
 import { Modal } from "bootstrap";
 import Swal from "sweetalert2";
@@ -6,31 +9,9 @@ import "../../assets/css/D_garantia-modales.css";
 import logo from "../../assets/img/logo.png";
 import pulidoraAzul from "../../assets/img/pulidoraazul.jpeg";
 import { db } from "../../api/db";
+import EvidenciaGarantia from "../../components/EvidenciaGarantia";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
 
-/**
- * Garantías · Solicitudes — conectado en tiempo real a Supabase (tabla `garantias`).
- * Permite listar, crear (radicar), actualizar estado/observaciones/bitácora y eliminar solicitudes,
- * manteniendo la estética visual y la estructura de datos original.
- *
- * RADICACIÓN DESDE EL JEFE: antes "Nueva solicitud" era un formulario
- * 100% de texto libre (el jefe escribía a mano número de orden,
- * cliente y producto), sin ningún vínculo real con los proveedores ni
- * las órdenes de compra que ya existen en el sistema. Ahora el jefe
- * primero elige un proveedor ya creado (tabla `proveedores`) y luego
- * una de SUS órdenes de compra ya confirmadas (tabla `ordenes_compra`,
- * filtradas por `proveedor_id` y `origen = "interno"`), con lo que el
- * N.º de orden y el producto quedan tomados directamente de esa orden
- * real y la garantía guarda `orden_id` (así el proveedor la ve en su
- * propio portal, vía la política RLS que ya existe sobre `orden_id`).
- *
- * "Depende de la fecha de la garantía": como no hay todavía una
- * columna de "meses/días de garantía" por producto o proveedor, se usa
- * una vigencia por defecto (GARANTIA_DIAS) contada desde la fecha de
- * esa orden de compra. Si se vence, no se deja radicar contra esa
- * orden. Si el negocio maneja una vigencia distinta por proveedor,
- * basta con ajustar esta constante o cambiarla por una columna real.
- */
 
 const GARANTIA_DIAS = 90;
 
@@ -57,7 +38,7 @@ const ETIQUETA_ESTADO = {
 };
 
 function D_solicitudGarantias() {
-  // Conexión en tiempo real con Supabase (Archivo A_2)
+  // Garantías y órdenes (se actualizan solas)
   const { datos: solicitudes, cargando, error } = useRealtimeTable("garantias", {
     orderBy: "fecha",
     ascending: false,
@@ -189,7 +170,7 @@ function D_solicitudGarantias() {
         icon: "success",
         title: "Solicitud actualizada",
         text: "El cliente verá el nuevo estado en su apartado de garantías.",
-        confirmButtonColor: "#8d86c9",
+        confirmButtonColor: "#E8600C",
       });
       Modal.getOrCreateInstance("#modalDetalleSolicitud").hide();
     } catch (err) {
@@ -197,7 +178,7 @@ function D_solicitudGarantias() {
         icon: "error",
         title: "No se pudo actualizar",
         text: err.message,
-        confirmButtonColor: "#933c9e",
+        confirmButtonColor: "#E8600C",
       });
     } finally {
       setGuardando(false);
@@ -212,7 +193,7 @@ function D_solicitudGarantias() {
         icon: "warning",
         title: "Selecciona un proveedor",
         text: "La garantía debe radicarse contra un proveedor ya registrado.",
-        confirmButtonColor: "#8d86c9",
+        confirmButtonColor: "#E8600C",
       });
       return;
     }
@@ -222,7 +203,7 @@ function D_solicitudGarantias() {
         icon: "warning",
         title: "Selecciona una orden de compra",
         text: "Elige la orden de compra de ese proveedor sobre la que aplica la garantía.",
-        confirmButtonColor: "#8d86c9",
+        confirmButtonColor: "#E8600C",
       });
       return;
     }
@@ -232,7 +213,7 @@ function D_solicitudGarantias() {
         icon: "error",
         title: "Garantía vencida",
         text: `Esa orden se recibió hace ${vigenciaSeleccionada.diasTranscurridos} día(s), fuera de los ${GARANTIA_DIAS} días de garantía. No es posible radicar una solicitud contra ella.`,
-        confirmButtonColor: "#933c9e",
+        confirmButtonColor: "#E8600C",
       });
       return;
     }
@@ -242,7 +223,7 @@ function D_solicitudGarantias() {
         icon: "warning",
         title: "Campos incompletos",
         text: "Indica el cliente o destino de esta garantía.",
-        confirmButtonColor: "#8d86c9",
+        confirmButtonColor: "#E8600C",
       });
       return;
     }
@@ -289,7 +270,7 @@ function D_solicitudGarantias() {
         icon: "success",
         title: "Solicitud radicada",
         text: "La solicitud ha sido creada con éxito.",
-        confirmButtonColor: "#8d86c9",
+        confirmButtonColor: "#E8600C",
       });
 
       setNuevoForm({
@@ -308,7 +289,7 @@ function D_solicitudGarantias() {
         icon: "error",
         title: "Error al crear",
         text: err.message,
-        confirmButtonColor: "#933c9e",
+        confirmButtonColor: "#E8600C",
       });
     } finally {
       setCreando(false);
@@ -317,34 +298,34 @@ function D_solicitudGarantias() {
 
   const eliminarSolicitud = async (id, orden) => {
     const res = await Swal.fire({
-      title: "¿Eliminar solicitud?",
-      text: `Esta acción no se puede deshacer para la orden #${orden}.`,
+      title: "¿Desactivar solicitud?",
+      text: `La solicitud de la orden #${orden} dejará de mostrarse, pero no se borra: conserva su historial.`,
       icon: "warning",
       showCancelButton: true,
-      confirmButtonColor: "#d33",
+      confirmButtonColor: "#E8600C",
       cancelButtonColor: "#6c757d",
-      confirmButtonText: "Sí, eliminar",
+      confirmButtonText: "Sí, desactivar",
       cancelButtonText: "Cancelar",
     });
 
     if (res.isConfirmed) {
       try {
-        // API: DELETE /garantias/{id}  ->  backend/app/api/v1/garantias.py
-        const { error: errorDelete } = await db.from("garantias").delete().eq("id", id);
+        // API: PATCH /garantias/{id}/activo  ->  backend/app/api/v1/garantias.py (no se elimina, se desactiva)
+        const { error: errorDelete } = await db.rpc("desactivar_garantia", { p_garantia_id: id });
         if (errorDelete) throw errorDelete;
 
         Swal.fire({
           icon: "success",
-          title: "Eliminada",
-          text: "La solicitud ha sido eliminada.",
-          confirmButtonColor: "#8d86c9",
+          title: "Desactivada",
+          text: "La solicitud fue desactivada.",
+          confirmButtonColor: "#E8600C",
         });
       } catch (err) {
         Swal.fire({
           icon: "error",
-          title: "Error al eliminar",
+          title: "No se pudo desactivar",
           text: err.message,
-          confirmButtonColor: "#933c9e",
+          confirmButtonColor: "#E8600C",
         });
       }
     }
@@ -436,9 +417,9 @@ function D_solicitudGarantias() {
                         <button
                           className="btn btn-sm btn-outline-danger"
                           onClick={() => eliminarSolicitud(solicitud.id, solicitud.numero_orden)}
-                          title="Eliminar"
+                          title="Desactivar"
                         >
-                          <i className="fa-solid fa-trash"></i>
+                          <i className="fa-solid fa-ban"></i>
                         </button>
                       </div>
                     </td>
@@ -640,6 +621,13 @@ function D_solicitudGarantias() {
                     <h6>Motivo del reclamo</h6>
                     <p className="mb-0">{seleccionada?.motivo || "—"}</p>
                   </div>
+
+                  {seleccionada?.evidencia_url && (
+                    <div className="gm-caja mb-3">
+                      <h6>Foto de evidencia</h6>
+                      <EvidenciaGarantia garantia={seleccionada} />
+                    </div>
+                  )}
 
                   <div className="gm-caja gm-caja--acento">
                     <h6><i className="bi bi-sliders me-2"></i>Gestión (solo jefe/administrador)</h6>

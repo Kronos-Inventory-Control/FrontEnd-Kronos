@@ -1,6 +1,14 @@
-import { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+/**
+ * Tienda · página principal del cliente: catálogo, carrito, compra, pedidos y perfil. Usa /productos y /ordenes-compra.
+ */
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import '../../assets/css/M_index.css';
+import { suscribirCambios } from '../../api/cambios';
+import CarruselProductos from '../../components/CarruselProductos';
+import EstadoVacio from '../../components/EstadoVacio';
+import ModalPedidoConfirmado from '../../components/ModalPedidoConfirmado';
+import { volarAlCarrito } from '../../utils/animaciones';
 import logoImg from "../../assets/img/logo.png";
 import bannerActualizadoImg from "../../assets/img/Banner-actualizado.png";
 import bannerOfertasImg from "../../assets/img/BannerOfertas.png";
@@ -16,18 +24,10 @@ import Registrarse from '../auth/Registrarse';
 import Swal from 'sweetalert2';
 import { useAuth } from '../../context/AuthContext';
 import { db } from '../../api/db';
+import { confirmarCompraApi } from '../../api/inventarioApi';
 import { useRealtimeTable } from '../../hooks/useRealtimeTable';
-import ModalPerfilCliente from '../../components/ModalPerfilCliente';
+import ModalPerfil from '../../components/ModalPerfil';
 
-/**
- * DATOS DE PRESENTACIÓN (no son el inventario).
- * Los productos que se venden salen de la tabla `productos` de Supabase
- * (nombre, categoría, precio y stock). La tabla no guarda imagen, ficha
- * corta, precio anterior ni etiqueta comercial, así que esos datos se
- * toman de esta lista cuando el nombre del producto coincide (sin
- * importar mayúsculas ni tildes). Un producto nuevo sin entrada aquí se
- * muestra igual, con un icono genérico en lugar de imagen.
- */
 const PRESENTACION_PRODUCTOS = [
   {
     id: 1,
@@ -146,6 +146,7 @@ const formatearMoneda = (valor) => `$${Number(valor || 0).toLocaleString("es-CO"
 
 export default function M_index() {
   const navigate = useNavigate();
+  const location = useLocation();
   const onNavegarAPedidos = () => navigate("/cliente/pedidos");
 
   // Catálogo real: se lee de la tabla `productos` (lectura pública por RLS)
@@ -173,7 +174,7 @@ export default function M_index() {
           precioAntes: presentacion?.precioAntes ?? null,
           etiqueta: stock <= 0 ? "Agotado" : presentacion?.etiqueta || "Disponible",
           estado: presentacion?.estado || "nuevo",
-          imagen: presentacion?.imagen || null,
+          imagen: p.imagen_miniatura || presentacion?.imagen || null, // Cloudinary primero; si no hay, la imagen estática
           stock,
         };
       }),
@@ -181,7 +182,7 @@ export default function M_index() {
   );
   const { usuario, perfil, rol, cerrarSesion } = useAuth();
   const [tema, setTema] = useState(() => localStorage.getItem("kronos-theme") || "dark");
-  const [modalLoginAbierto, setModalLoginAbierto] = useState(false);
+  const [modalLoginAbierto, setModalLoginAbierto] = useState(!!location.state?.abrirLogin);
   const [modalRegistroAbierto, setModalRegistroAbierto] = useState(false);
   const [modalPedidosAbierto, setModalPedidosAbierto] = useState(false);
   const [modalPerfilAbierto, setModalPerfilAbierto] = useState(false);
@@ -201,6 +202,12 @@ export default function M_index() {
   // Id del producto cuyo botón "Agregar" se muestra en verde (animación
   // de confirmación). Se limpia solo a los 1,4 segundos.
   const [agregadoId, setAgregadoId] = useState(null);
+
+  // Pedido recién confirmado (abre la ventana de éxito con el resumen de la compra).
+  const [pedidoConfirmado, setPedidoConfirmado] = useState(null);
+
+  // Unidades que ya salieron volando hacia el carrito pero aún no se suman: evita pasarse del stock con clics rápidos.
+  const pendientesRef = useRef({});
 
   const marcarAgregado = (id) => {
     setAgregadoId(id);
@@ -244,12 +251,16 @@ export default function M_index() {
     };
     cargar();
 
-    // Se actualiza solo mientras el modal está abierto (cada 15 s).
+    // Se actualiza solo mientras el modal está abierto: cada 15 s y al instante cuando cambian los pedidos.
     const temporizador = setInterval(cargar, 15000);
+    const cancelarAvisos = suscribirCambios((tablas) => {
+      if (tablas.includes("ordenes_compra")) cargar();
+    });
 
     return () => {
       activo = false;
       clearInterval(temporizador);
+      cancelarAvisos();
     };
   }, [modalPedidosAbierto, usuario?.id]);
 
@@ -346,7 +357,7 @@ export default function M_index() {
     return () => clearInterval(timer);
   }, [banners.length]);
 
-  const agregarAlCarrito = (producto) => {
+  const agregarAlCarrito = (producto, origen) => {
     // 1) Sin sesión: se pide iniciar sesión antes de agregar.
     if (!usuario) {
       Swal.fire({
@@ -375,7 +386,8 @@ export default function M_index() {
     }
 
     // 3) Sin stock, o el carrito ya tiene todas las unidades disponibles.
-    const enCarrito = carrito.find((item) => item.id === producto.id)?.cantidad || 0;
+    const enCarrito =
+      (carrito.find((item) => item.id === producto.id)?.cantidad || 0) + (pendientesRef.current[producto.id] || 0);
     if (producto.stock <= 0 || enCarrito >= producto.stock) {
       Swal.fire({
         title: producto.stock <= 0 ? "Producto agotado" : "Stock máximo alcanzado",
@@ -389,17 +401,26 @@ export default function M_index() {
       return;
     }
 
-    // 4) Cliente con sesión: se agrega y se muestra la animación verde.
-    setCarrito((prevCarrito) => {
-      const existe = prevCarrito.find((item) => item.id === producto.id);
-      if (existe) {
-        return prevCarrito.map((item) =>
-          item.id === producto.id ? { ...item, cantidad: item.cantidad + 1 } : item
-        );
-      }
-      return [...prevCarrito, { ...producto, cantidad: 1 }];
+    // 4) Cliente con sesión: el producto vuela hasta el carrito y, al llegar, se suma
+    //    (el contador rebota y el botón se pone verde).
+    pendientesRef.current[producto.id] = (pendientesRef.current[producto.id] || 0) + 1;
+    volarAlCarrito({
+      origen,
+      imagen: producto.imagen,
+      alTerminar: () => {
+        pendientesRef.current[producto.id] = Math.max((pendientesRef.current[producto.id] || 1) - 1, 0);
+        setCarrito((prevCarrito) => {
+          const existe = prevCarrito.find((item) => item.id === producto.id);
+          if (existe) {
+            return prevCarrito.map((item) =>
+              item.id === producto.id ? { ...item, cantidad: item.cantidad + 1 } : item
+            );
+          }
+          return [...prevCarrito, { ...producto, cantidad: 1 }];
+        });
+        marcarAgregado(producto.id);
+      },
     });
-    marcarAgregado(producto.id);
   };
 
   const cambiarCantidad = (id, delta) => {
@@ -452,44 +473,25 @@ export default function M_index() {
 
     setEnviandoCompra(true);
     try {
-      // Un solo código base por compra: así todos los productos del
-      // mismo pedido se agrupan juntos en "Mis Pedidos".
-      const codigoBase = `PED-${Date.now().toString().slice(-6)}`;
-      const nombreCliente = perfil?.nombre
-        ? `${perfil.nombre} ${perfil.apellido || ""}`.trim()
-        : usuario.email;
-
-      const filas = carrito.map((item, indice) => ({
-        codigo: `${codigoBase}-${indice + 1}`,
-        producto_id: item.id,
-        producto_nombre: item.nombre,
-        cantidad: item.cantidad,
-        cliente_id: usuario.id,
-        cliente_nombre: nombreCliente,
-        precio_unitario: item.precio,
-        origen: "cliente",
-        estado: "pendiente",
-      }));
-
-      // API: POST /ordenes-compra  ->  backend/app/api/v1/ordenes.py
-      const { error } = await db.from("ordenes_compra").insert(filas);
-      if (error) throw error;
+      // El carrito vive aquí, en el navegador (estado `carrito`). Al confirmar se envía a
+      // POST /pedidos: el servidor pone el precio y el código de cada pedido (PED-xxxxxx-n),
+      // descuenta el stock y guarda las salidas en una sola transacción.
+      // API: POST /pedidos  ->  backend/app/api/v1/tienda.py
+      const pedidos = await confirmarCompraApi(
+        carrito.map((item) => ({ idProducto: item.id, cantidad: item.cantidad }))
+      );
+      const codigoBase = (pedidos[0]?.codigo || "").replace(/-\d+$/, "");
 
       // La salida de material (descuento de stock + fila en "movimientos")
       // la registra el backend en la misma transacción que crea el pedido.
+      // Resumen para la ventana de éxito (se toma antes de vaciar el carrito).
+      setPedidoConfirmado({
+        codigo: codigoBase.replace("PED-", ""),
+        items: carrito.map((item) => ({ nombre: item.nombre, cantidad: item.cantidad, precio: item.precio })),
+        total: subtotalPrecio,
+      });
       setCarrito([]);
       setCarritoAbierto(false);
-      Swal.fire({
-        title: "¡Compra confirmada!",
-        text: "Tu pedido fue registrado. Puedes seguir su estado en \"Mis Pedidos\".",
-        icon: "success",
-        confirmButtonColor: "#E8600C",
-        confirmButtonText: "Ver mis pedidos",
-        showCancelButton: true,
-        cancelButtonText: "Seguir comprando",
-      }).then((resultado) => {
-        if (resultado.isConfirmed) navigate("/cliente/pedidos");
-      });
     } catch (error) {
       Swal.fire({ title: "No se pudo confirmar la compra", text: error.message, icon: "error", confirmButtonColor: "#E8600C" });
     } finally {
@@ -854,92 +856,62 @@ export default function M_index() {
               <span className="linea"></span>
             </div>
 
-            <div className="grilla-productos" id="grillaProductos">
-              {cargandoCatalogo && catalogo.length === 0 && (
-                <p className="text-center text-secondary py-4" style={{ gridColumn: "1 / -1" }}>
-                  Cargando productos…
-                </p>
-              )}
-              {errorCatalogo && (
-                <p className="text-center text-danger py-4" style={{ gridColumn: "1 / -1" }}>
-                  No se pudo cargar el catálogo: {errorCatalogo}
-                </p>
-              )}
-              {!cargandoCatalogo && !errorCatalogo && productosFiltrados.length === 0 && (
-                <p className="text-center text-secondary py-4" style={{ gridColumn: "1 / -1" }}>
-                  No se encontraron productos.
-                </p>
-              )}
-              {productosFiltrados.map((prod) => (
-                <article key={prod.id} className="tarjeta-producto">
-                  <div className="tarjeta-producto__visual">
-                    <span className="tarjeta-producto__etiqueta">{prod.etiqueta}</span>
-                    {prod.imagen ? (
-                      <img src={prod.imagen} alt={prod.nombre} />
-                    ) : (
-                      <span style={{ fontSize: "3rem" }} aria-hidden="true">📦</span>
-                    )}
+            {errorCatalogo && (
+              <p className="text-center text-danger py-4">No se pudo cargar el catálogo: {errorCatalogo}</p>
+            )}
+            {!cargandoCatalogo && !errorCatalogo && productosFiltrados.length === 0 && (
+              <EstadoVacio
+                icono="bi-search"
+                titulo="No encontramos productos"
+                texto={
+                  busquedaCatalogo
+                    ? `No hay resultados para «${busquedaCatalogo}». Prueba con otra palabra o revisa la ortografía.`
+                    : "Por ahora no hay productos en esta sección."
+                }
+                accionTexto={busquedaCatalogo ? "Limpiar búsqueda" : undefined}
+                onAccion={busquedaCatalogo ? () => setBusquedaCatalogo("") : undefined}
+              />
+            )}
+            <CarruselProductos
+              productos={productosFiltrados}
+              onAgregar={agregarAlCarrito}
+              agregadoId={agregadoId}
+              cargando={cargandoCatalogo && catalogo.length === 0}
+            />
+              {/* FRANJA DE CONFIANZA */}
+              <section className="franja-confianza">
+                <div>
+                  <IconTruck size={24} />
+                  <div>
+                    <strong>Entrega en 24 h</strong>
+                    <span>Pedidos antes de las 3:00 p. m.</span>
                   </div>
-                  <div className="tarjeta-producto__cuerpo">
-                    <span className="tarjeta-producto__categoria">{prod.categoria}</span>
-                    <h3 className="tarjeta-producto__nombre">{prod.nombre}</h3>
-                    <p className="tarjeta-producto__spec">{prod.spec}</p>
-                    <div className="tarjeta-producto__precio-fila">
-                      <span className="tarjeta-producto__precio">
-                        $ {prod.precio.toLocaleString('es-CO')}
-                      </span>
-                      {prod.precioAntes && (
-                        <span className="tarjeta-producto__precio-antes">
-                          $ {prod.precioAntes.toLocaleString('es-CO')}
-                        </span>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      className={`tarjeta-producto__btn ${agregadoId === prod.id ? 'tarjeta-producto__btn--agregado' : ''}`}
-                      onClick={() => agregarAlCarrito(prod)}
-                      disabled={prod.stock <= 0}
-                    >
-                      {prod.stock <= 0 ? 'Agotado' : agregadoId === prod.id ? '✓ Agregado' : '🛒 Agregar'}
-                    </button>
+                </div>
+                <div>
+                  <IconRotateCcw size={24} />
+                  <div>
+                    <strong>Cambios en 30 días</strong>
+                    <span>Con factura y empaque original</span>
                   </div>
-                </article>
-              ))}
-            </div>
+                </div>
+                <div>
+                  <IconShield size={24} />
+                  <div>
+                    <strong>Garantía de fábrica</strong>
+                    <span>En toda la herramienta eléctrica</span>
+                  </div>
+                </div>
+                <div>
+                  <IconCreditCard size={24} />
+                  <div>
+                    <strong>Pago contraentrega</strong>
+                    <span>Disponible en Bogotá y Soacha</span>
+                  </div>
+                </div>
+              </section>
           </div>
         </div>
 
-        {/* FRANJA DE CONFIANZA */}
-        <section className="franja-confianza">
-          <div>
-            <IconTruck size={24} />
-            <div>
-              <strong>Entrega en 24 h</strong>
-              <span>Pedidos antes de las 3:00 p. m.</span>
-            </div>
-          </div>
-          <div>
-            <IconRotateCcw size={24} />
-            <div>
-              <strong>Cambios en 30 días</strong>
-              <span>Con factura y empaque original</span>
-            </div>
-          </div>
-          <div>
-            <IconShield size={24} />
-            <div>
-              <strong>Garantía de fábrica</strong>
-              <span>En toda la herramienta eléctrica</span>
-            </div>
-          </div>
-          <div>
-            <IconCreditCard size={24} />
-            <div>
-              <strong>Pago contraentrega</strong>
-              <span>Disponible en Bogotá y Soacha</span>
-            </div>
-          </div>
-        </section>
       </main>
 
       {/* CARRITO LATERAL SLIDE */}
@@ -962,9 +934,14 @@ export default function M_index() {
 
         <div className="carrito-panel__cuerpo">
           {carrito.length === 0 ? (
-            <p className="carrito-vacio">
-              Tu carrito está vacío. Explora el catálogo y agrega lo que necesites.
-            </p>
+            <EstadoVacio
+              compacto
+              icono="bi-cart"
+              titulo="Tu carrito está vacío"
+              texto="Explora el catálogo y agrega lo que necesites."
+              accionTexto="Seguir explorando"
+              onAccion={() => setCarritoAbierto(false)}
+            />
           ) : (
             carrito.map((item) => (
               <div key={item.id} className="item-carrito">
@@ -1010,14 +987,13 @@ export default function M_index() {
       </aside>
 
       {/* OVERLAY FONDO MODAL */}
-      {(modalLoginAbierto || modalRegistroAbierto || modalPedidosAbierto || modalPerfilAbierto) && (
+      {(modalLoginAbierto || modalRegistroAbierto || modalPedidosAbierto) && (
         <div
           className="fondo-modal activo"
           onClick={() => {
             setModalLoginAbierto(false);
             setModalRegistroAbierto(false);
             setModalPedidosAbierto(false);
-            setModalPerfilAbierto(false);
           }}
         ></div>
       )}
@@ -1031,12 +1007,25 @@ export default function M_index() {
       <Registrarse
         abierto={modalRegistroAbierto}
         alCerrar={() => setModalRegistroAbierto(false)}
+        alRegistrar={() => {
+          setModalRegistroAbierto(false);
+          setModalLoginAbierto(true);
+        }}
       />
 
       {/* MODAL MI PERFIL (solo si hay sesión de cliente) */}
-      <ModalPerfilCliente
+      <ModalPerfil
         abierto={modalPerfilAbierto}
         alCerrar={() => setModalPerfilAbierto(false)}
+      />
+
+      <ModalPedidoConfirmado
+        pedido={pedidoConfirmado}
+        alCerrar={() => setPedidoConfirmado(null)}
+        alVerPedidos={() => {
+          setPedidoConfirmado(null);
+          navigate("/cliente/pedidos");
+        }}
       />
 
       {/* MODAL MIS PEDIDOS (datos reales de ordenes_compra) */}

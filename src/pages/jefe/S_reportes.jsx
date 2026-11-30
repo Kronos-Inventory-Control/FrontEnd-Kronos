@@ -1,24 +1,14 @@
+/**
+ * Reportes · estado y valor del inventario e historial de reportes generados. Usa /productos y /reportes.
+ */
 import { useMemo, useRef, useState } from "react";
 import Swal from "sweetalert2";
 import "../../assets/css/S_reportes.css";
 import { db } from "../../api/db";
+import { apiDescargar } from "../../api/client";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
 import { useCategorias } from "../../hooks/useCategorias";
 
-/**
- * Gestión de Inventario · Reportes (conectado a Supabase en tiempo real)
- *
- *  - Los reportes se CALCULAN solos desde `productos` y `movimientos`
- *    (ya no se escribe el tipo ni la cantidad a mano).
- *  - 5 tipos: Inventario general, Por reabastecer, Agotados,
- *    Valorización por categoría y Movimientos (entradas/salidas por fechas).
- *  - Filtro por categoría (las mismas de la tabla `categorias`).
- *  - Vista previa en vivo con resumen, gráfico de barras y tabla.
- *  - Exportar a CSV (abre en Excel) e imprimir / guardar como PDF.
- *  - "Guardar reporte" deja un registro en `reportes_generados`
- *    (historial en tiempo real). Desde el historial se puede volver a ver,
- *    descargar o eliminar.
- */
 
 const SIN_CATEGORIA = "Sin categoría";
 const TODAS = "Todas";
@@ -447,7 +437,7 @@ function imprimirReporte(reporte, titulo, subtitulo) {
 /* -------------------------------- componente -------------------------------- */
 
 function S_reportes() {
-  const { datos: productos, cargando: cargandoProductos } = useRealtimeTable("productos");
+  const { datos: productos, cargando: cargandoProductos } = useRealtimeTable("materiales");
   const { datos: movimientos } = useRealtimeTable("movimientos");
   const { datos: reportes, cargando: cargandoReportes } = useRealtimeTable("reportes_generados", {
     orderBy: "fecha",
@@ -591,7 +581,18 @@ function S_reportes() {
       confirmButtonColor: "#E8600C",
     });
 
+  // Los informes de abastecimiento (PDF/Excel) se vuelven a generar con los datos de hoy, sin duplicarlos en el historial.
+  const descargarAbastecimiento = async (r) => {
+    try {
+      // API: GET /reportes/abastecimiento  ->  backend/app/api/v1/reportes.py
+      await apiDescargar(`/reportes/abastecimiento?formato=${r.categoria === "excel" ? "excel" : "pdf"}&registrar=false`);
+    } catch (error) {
+      Swal.fire({ icon: "error", title: "No se pudo descargar", text: error.message, confirmButtonColor: "#E8600C" });
+    }
+  };
+
   const verReporte = (r) => {
+    if (r.tipo === "Materiales Críticos") return descargarAbastecimiento(r);
     const p = parametrosDe(r);
     if (!p) return avisoSinDatos();
     setClave(p.clave);
@@ -602,6 +603,7 @@ function S_reportes() {
   };
 
   const descargarGuardado = (r) => {
+    if (r.tipo === "Materiales Críticos") return descargarAbastecimiento(r);
     const p = parametrosDe(r);
     if (!p) return avisoSinDatos();
     const tipo = TIPOS.find((t) => t.clave === p.clave);
@@ -881,7 +883,7 @@ function S_reportes() {
                       <button type="button" className="btn btn-rep-icono" title="Ver en el generador" onClick={() => verReporte(r)}>
                         <i className="bi bi-eye"></i>
                       </button>{" "}
-                      <button type="button" className="btn btn-rep-icono" title="Descargar CSV" onClick={() => descargarGuardado(r)}>
+                      <button type="button" className="btn btn-rep-icono" title={r.tipo === "Materiales Críticos" ? `Descargar ${r.categoria === "excel" ? "Excel" : "PDF"}` : "Descargar CSV"} onClick={() => descargarGuardado(r)}>
                         <i className="bi bi-download"></i>
                       </button>{" "}
                       <button type="button" className="btn btn-eliminar btn-sm" title="Eliminar" onClick={() => eliminarReporte(r.id)}>

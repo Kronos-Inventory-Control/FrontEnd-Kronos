@@ -1,23 +1,16 @@
+/**
+ * Panel de control · resumen del inventario, alertas de stock, movimientos recientes e informe de abastecimiento. Usa /productos, /movimientos y /reportes.
+ */
 import { useMemo, useState } from "react";
 import { Modal } from "bootstrap";
 import Swal from "sweetalert2";
 import "../../assets/css/E_panel-jefe.css";
 import logo from "../../assets/img/logo.png";
+import { cambiarUmbralApi } from "../../api/inventarioApi";
 import { db } from "../../api/db";
+import ModalInformeAbastecimiento from "../../components/ModalInformeAbastecimiento";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
 
-/**
- * Panel de Control del jefe — ahora conectado a Supabase en tiempo real.
- *
- * Tablas usadas (endpoints del backend, ver src/api/db.js):
- *   productos    -> KPIs, Alertas de Stock, Reporte de Críticos, Umbrales
- *   movimientos  -> Historial de Movimientos
- *   reportes_generados -> se inserta un registro cada vez que se exporta
- *
- * Toda lectura + suscripción realtime vive en useRealtimeTable; aquí solo
- * se calculan derivados (KPIs, filtros) y se hacen los `insert`/`update`
- * puntuales de cada acción, siempre envueltos en try/catch.
- */
 
 const estadoDeStock = (producto) => {
   if (producto.stock_actual <= 0) return { clase: "agotado", etiqueta: "Agotado" };
@@ -27,17 +20,16 @@ const estadoDeStock = (producto) => {
 
 function E_panel() {
   const { datos: productos, cargando: cargandoProductos, error: errorProductos } =
-    useRealtimeTable("productos", { orderBy: "nombre", ascending: true });
+    useRealtimeTable("materiales", { orderBy: "nombre", ascending: true });
   const { datos: movimientos, cargando: cargandoMovimientos } =
     useRealtimeTable("movimientos", { orderBy: "fecha", ascending: false });
 
-  const [formato, setFormato] = useState("excel");
+  const [informeAbierto, setInformeAbierto] = useState(false);
   const [limite, setLimite] = useState("");
   const [limiteInvalido, setLimiteInvalido] = useState(false);
   const [productoSeleccionado, setProductoSeleccionado] = useState(null);
   const [productoAlertaId, setProductoAlertaId] = useState("");
   const [guardandoUmbral, setGuardandoUmbral] = useState(false);
-  const [exportando, setExportando] = useState(false);
   const [filtroDesde, setFiltroDesde] = useState("");
   const [filtroHasta, setFiltroHasta] = useState("");
   const [filtroTipo, setFiltroTipo] = useState("todos");
@@ -100,49 +92,6 @@ function E_panel() {
     setLimiteInvalido(false);
   };
 
-  const exportarReporte = async () => {
-    if (alertasStock.length === 0) {
-      Swal.fire({
-        title: "No se pudo exportar",
-        text: "No hay productos en alerta para exportar en este momento.",
-        icon: "warning",
-        confirmButtonColor: "#a34b73",
-        confirmButtonText: "Regresar",
-      });
-      return;
-    }
-
-    setExportando(true);
-    try {
-      // API: POST /reportes  ->  backend/app/api/v1/reportes.py
-      const { error } = await db.from("reportes_generados").insert({
-        tipo: "Materiales Críticos",
-        categoria: formato,
-        cantidad: alertasStock.length,
-      });
-      if (error) throw error;
-
-      Swal.fire({
-        title: "¡Reporte generado!",
-        text: `El informe de abastecimiento en formato ${formato.toUpperCase()} se ha exportado con éxito.`,
-        icon: "success",
-        confirmButtonColor: "#7b2cbf",
-        confirmButtonText: "Entendido",
-      }).then((resultado) => {
-        if (resultado.isConfirmed) Modal.getOrCreateInstance("#modalGenerarReporte").hide();
-      });
-    } catch (error) {
-      Swal.fire({
-        title: "No se pudo guardar el reporte",
-        text: error.message,
-        icon: "error",
-        confirmButtonColor: "#a34b73",
-      });
-    } finally {
-      setExportando(false);
-    }
-  };
-
   const guardarUmbral = async () => {
     if (!productoAlertaId) {
       Swal.fire({ title: "Selecciona un producto", icon: "info", confirmButtonColor: "#7d7dd8" });
@@ -152,12 +101,8 @@ function E_panel() {
 
     setGuardandoUmbral(true);
     try {
-      // API: PATCH /productos/{id}  ->  backend/app/api/v1/catalogo.py
-      const { error } = await db
-        .from("productos")
-        .update({ umbral_minimo: Number(limite) })
-        .eq("id", productoAlertaId);
-      if (error) throw error;
+      // API: PATCH /materiales/{id}/umbral  ->  backend/app/api/v1/inventario.py
+      await cambiarUmbralApi(productoAlertaId, Number(limite));
 
       Swal.fire({
         title: "¡Cambios guardados!",
@@ -194,7 +139,7 @@ function E_panel() {
 
       {errorProductos && (
         <div className="alert alert-danger">
-          No se pudo conectar con Supabase / tabla "productos": {errorProductos}
+          No se pudo cargar el inventario: {errorProductos}
         </div>
       )}
 
@@ -264,8 +209,7 @@ function E_panel() {
             <button
               id="btnGenerarReporte"
               className="btn-rapido btn-naranja"
-              data-bs-toggle="modal"
-              data-bs-target="#modalGenerarReporte"
+              onClick={() => setInformeAbierto(true)}
             >
               <i className="bi bi-file-earmark-pdf me-1"></i> Reporte Materiales Críticos
             </button>
@@ -362,86 +306,12 @@ function E_panel() {
       </div>
 
       {/* MODAL GENERAR INFORMES */}
-      <div className="modal fade" id="modalGenerarReporte" tabIndex="-1" aria-hidden="true">
-        <div className="modal-dialog modal-xl modal-dialog-centered">
-          <div className="modal-content modal-content-reporte">
-            <div className="modal-header header-reporte bg-white border-bottom py-3 px-4 justify-content-between align-items-center">
-              <div className="d-flex align-items-center gap-3">
-                <i className="bi bi-printer text-warning fs-2"></i>
-                <h4 className="titulo-reporte m-0 text-dark fw-bold">Generación de Informes de Abastecimiento</h4>
-              </div>
-              <img src={logo} alt="Logo" className="logo-modal-reporte" style={{ width: 150 }} />
-            </div>
+      <ModalInformeAbastecimiento
+        abierto={informeAbierto}
+        alCerrar={() => setInformeAbierto(false)}
+        alertas={alertasStock}
+      />
 
-            <div className="modal-body body-reporte bg-white border-0 px-4 py-4">
-              <div className="contenedor-vista-previa p-4 mb-4 rounded-3">
-                <h5 className="titulo-vista-previa mb-2 font-accent">Vista Previa de Ítems en Alerta</h5>
-                <p className="text-muted mb-3 small">El sistema ha filtrado automáticamente productos con stock bajo o agotado.</p>
-
-                <table className="table table-hover align-middle table-preview mb-0 border">
-                  <thead>
-                    <tr>
-                      <th>Nombre del Producto</th>
-                      <th>Stock</th>
-                      <th>Estado</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {alertasStock.length === 0 ? (
-                      <tr><td colSpan={3} className="text-center text-muted py-3">No hay materiales en alerta activa.</td></tr>
-                    ) : (
-                      alertasStock.map((item) => (
-                        <tr key={item.id}>
-                          <td>{item.nombre}</td>
-                          <td>{item.stock_actual}</td>
-                          <td><span className={`badge-stock ${item.clase} m-0`}>{item.etiqueta}</span></td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="seccion-formatos mb-4 text-center">
-                <p className="formato-descarga fw-bold mb-3">Seleccione el formato de descarga:</p>
-                <div className="d-flex justify-content-center gap-4 my-3">
-                  <div
-                    className={`opcion-formato p-3 border rounded-3 text-center${formato === "pdf" ? " opcion-formato-seleccionada" : ""}`}
-                    data-formato="pdf"
-                    onClick={() => setFormato("pdf")}
-                  >
-                    <i className="bi bi-filetype-pdf text-danger display-5 d-block"></i>
-                    <span className="mt-2 fw-semibold d-block small">Descargar en PDF</span>
-                  </div>
-
-                  <div
-                    className={`opcion-formato p-3 border rounded-3 text-center${formato === "excel" ? " opcion-formato-seleccionada" : ""}`}
-                    data-formato="excel"
-                    onClick={() => setFormato("excel")}
-                  >
-                    <i className="bi bi-filetype-xlsx text-success display-5 d-block"></i>
-                    <span className="mt-2 fw-semibold d-block small">Descargar en Excel</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="alert alert-warning d-flex align-items-center py-2 px-3 m-0 rounded-3 small" role="alert">
-                <i className="bi bi-info-circle-fill me-2 fs-5"></i>
-                <div>Si no hay materiales en alerta activa, no se emitirá reporte de abastecimiento.</div>
-              </div>
-            </div>
-
-            <div className="modal-footer footer-reporte bg-white border-top px-4 py-3 d-flex justify-content-between align-items-center">
-              <button type="button" className="btn btn-naranja py-2 px-4 fw-bold" onClick={exportarReporte} disabled={exportando}>
-                {exportando ? "Exportando…" : "Exportar Documento"}
-              </button>
-              <button type="button" className="btn btn-light py-2 px-3 text-muted" data-bs-dismiss="modal">Cancelar</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* MODAL UMBRALES DE ALERTA */}
       <div className="modal fade" id="modalConfigurarAlerta" tabIndex="-1" aria-hidden="true">
         <div className="modal-dialog modal-lg modal-dialog-centered">
           <div className="modal-content modal-content-umbrales">

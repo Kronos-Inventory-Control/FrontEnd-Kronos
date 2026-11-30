@@ -1,18 +1,4 @@
-/* ==========================================================================
-   NOTA (integración a Kronos-Inventory_Control_V4):
-   Este archivo viene del proyecto "pro-kronos-Proveedores vista" (la
-   maqueta visual del portal de proveedor). Allí se cargaba como único
-   CSS global de toda esa mini-app. Como aquí conviven en el MISMO
-   bundle con el panel del jefe/cliente (panel-base.css, kronos-global.css,
-   M_index.css, etc.), y este archivo traía reglas globales (body, html,
-   *, .table, header, aside...) que chocarían con esas otras vistas, TODO
-   selector fue reescrito automáticamente para vivir bajo ".proveedor-scope"
-   (la clase raíz de <ProveedorLayout/>). No se tocó ningún valor, orden
-   de propiedades ni nombre de clase interno — solo el prefijo del
-   selector. Si necesitas agregar CSS nuevo para el portal de proveedor,
-   agrégalo aquí mismo con selectores empezando en ".proveedor-scope ...".
-   ========================================================================== */
-
+/* Portal del proveedor. */
 /* ==========================================================================
    KRONOS · CSS UNIFICADO
    Este archivo es la UNIÓN, en este orden exacto, de:

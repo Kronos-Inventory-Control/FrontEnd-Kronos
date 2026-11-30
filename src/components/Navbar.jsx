@@ -1,21 +1,19 @@
+/**
+ * Barra superior del jefe · nombre (abre Mi perfil), tema claro/oscuro y cerrar sesión.
+ */
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import logo from "../assets/img/logo.png";
 import { useAuth } from "../context/AuthContext";
 import useCerrarSesion from "../hooks/useCerrarSesion";
+import ModalPerfil from "./ModalPerfil";
 
 const CLAVE_TEMA = "kronos-theme";
 
-/**
- * Barra superior compartida del panel del jefe.
- *
- * Migrado desde Actualizacion/Maquetacion/partials/panel-shell.html
- * (header) + js/tema-global.js (selector de tema claro/oscuro) +
- * el listener de "Cerrar sesión" que antes vivía en js/panel-shell.js.
- */
 function Navbar({ nombreUsuario }) {
   const { usuario, perfil } = useAuth();
   const cerrarSesion = useCerrarSesion();
+  const [perfilAbierto, setPerfilAbierto] = useState(false);
   const nombreMostrado = nombreUsuario || perfil?.nombre || usuario?.email || "Administrador";
   const [tema, setTema] = useState(
     () => localStorage.getItem(CLAVE_TEMA) || "dark"
@@ -34,10 +32,16 @@ function Navbar({ nombreUsuario }) {
 
   return (
     <header>
-      <div className="nombreUsuario">
+      <button
+        type="button"
+        className="nombreUsuario"
+        title="Mi perfil"
+        onClick={() => setPerfilAbierto(true)}
+        style={{ background: "none", border: 0, cursor: "pointer", font: "inherit" }}
+      >
         <i className="bi bi-person-circle"></i>
         <span className="d-none d-md-inline text-white fw-bold">{nombreMostrado}</span>
-      </div>
+      </button>
 
       <Link to="/jefe/panel">
         <img src={logo} alt="Logo Kronos" className="logo-header" />
@@ -58,6 +62,7 @@ function Navbar({ nombreUsuario }) {
           <i className="bi bi-box-arrow-right"></i>
         </button>
       </div>
+      <ModalPerfil abierto={perfilAbierto} alCerrar={() => setPerfilAbierto(false)} />
     </header>
   );
 }

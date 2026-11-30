@@ -1,3 +1,6 @@
+/**
+ * Rutas de la aplicación · define las pantallas públicas y las de cada rol (cliente, proveedor, jefe/administrador) y quién puede entrar a cada una.
+ */
 import { Navigate, Route, Routes } from "react-router-dom";
 import ProtectedRoute from "./components/protectedRoud";
 import JefeLayout from "./components/JefeLayout";
@@ -37,7 +40,7 @@ import D_garantiasProveedor from "./pages/proveedor/D_garantiasProveedor";
  * Rutas de la aplicación.
  *
  * - "/" es el índice/landing público (tienda + login/registro en modal),
- *   migrado tal cual desde el proyecto de referencia.
+ *   con la tienda y el inicio de sesión/registro en ventanas.
  * - "/login" y "/registro" son la versión de página completa de esos
  *   mismos formularios (solo para enlaces directos). ProtectedRoute ya
  *   NO redirige aquí: al cerrar sesión (jefe, proveedor o cliente) o

@@ -30,8 +30,9 @@ export function actualizarPerfilApi(datos) {
   return apiFetch("/auth/me", { metodo: "PATCH", cuerpo: datos });
 }
 
-export function cambiarPasswordApi(nueva) {
-  return apiFetch("/auth/change-password", { metodo: "POST", cuerpo: { nueva } });
+/** «Mi perfil»: cambia la contraseña de quien tiene la sesión abierta. Pide la actual y la nueva. */
+export function cambiarPasswordApi(actual, nueva) {
+  return apiFetch("/auth/change-password", { metodo: "POST", cuerpo: { actual, nueva } });
 }
 
 /**
@@ -88,4 +89,9 @@ export function restablecerPasswordApi(token, nueva) {
     cuerpo: { token, nueva },
     autenticada: false,
   });
+}
+
+/** Desactiva la cuenta de quien tiene la sesión abierta (cualquier rol). Pide la contraseña. */
+export function desactivarCuentaApi(password) {
+  return apiFetch("/auth/deactivate-account", { metodo: "POST", cuerpo: { password } });
 }

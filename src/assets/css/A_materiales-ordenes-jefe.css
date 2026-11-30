@@ -1,10 +1,4 @@
-/* ==========================================================
-   KRONOS · A_materiales-ordenes-jefe.css
-   Estilos EXCLUSIVOS de "Asociar Materiales" (generar orden
-   de compra). Migrado desde
-   Actualizacion/Maquetacion/css/vistaJefe-proveedores.css.
-   ========================================================== */
-
+/* Material y cantidad (jefe). */
 .cabecera-tabla {
     display: block;
     width: 100%;

@@ -1,20 +1,15 @@
+/**
+ * Stock · inventario completo: buscar, editar, activar/desactivar productos y administrar categorías. Usa /productos y /categorias.
+ */
 import { useMemo, useRef, useState } from "react";
 import "../../assets/css/S_stock.css";
 import logo from "../../assets/img/logo.png";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
+import { cambiarActivoMaterialApi } from "../../api/inventarioApi";
 import { db } from "../../api/db";
+import { apiSubirArchivo } from "../../api/client";
+import SelectorImagen from "../../components/SelectorImagen";
 
-/**
- * Gestión de Inventario · Stock (tiempo real con Supabase)
- *
- *  - Tablas: `productos` y `categorias` (ver categorias.sql).
- *  - Categorías en tarjetas con icono + descripción + cantidad al seleccionar.
- *  - "Seleccionar todas" / "Limpiar".
- *  - Crear categoría nueva (sin repetidas, ignora mayúsculas, tildes y espacios).
- *  - Eliminar categoría (sus productos pasan a "Sin categoría"; todo en una sola transacción).
- *  - Editar producto con la categoría en lista desplegable (no se escribe).
- *  - Eliminar producto (con confirmación).
- */
 
 const REGISTROS_POR_PAGINA = 5;
 const SIN_CATEGORIA = "Sin categoría";
@@ -88,7 +83,7 @@ const FORM_VACIO = {
 const FORM_CATEGORIA_VACIO = { nombre: "", descripcion: "", icono: "bi-tools" };
 
 function S_stock() {
-  const { datos: productosRaw, cargando, error } = useRealtimeTable("productos", {
+  const { datos: productosRaw, cargando, error } = useRealtimeTable("materiales", {
     orderBy: "nombre",
     ascending: true,
   });
@@ -108,13 +103,13 @@ function S_stock() {
   const [categoriasNuevas, setCategoriasNuevas] = useState([]);
 
   // Elementos eliminados (se ocultan al instante aunque el realtime tarde)
-  const [idsProductosEliminados, setIdsProductosEliminados] = useState([]);
   const [idsCategoriasEliminadas, setIdsCategoriasEliminadas] = useState([]);
   const [clavesCategoriasEliminadas, setClavesCategoriasEliminadas] = useState([]);
 
   // Edición de producto
   const [form, setForm] = useState(FORM_VACIO);
   const [guardando, setGuardando] = useState(false);
+  const [imagenEdicion, setImagenEdicion] = useState(null); // archivo nuevo elegido para el producto
   const [errorEdicion, setErrorEdicion] = useState("");
   const botonCerrarEdicion = useRef(null);
 
@@ -124,7 +119,7 @@ function S_stock() {
   const [errorCat, setErrorCat] = useState("");
   const botonCerrarCategoria = useRef(null);
 
-  // Eliminar producto
+  // Activar / desactivar producto
   const [productoAEliminar, setProductoAEliminar] = useState(null);
   const [eliminandoProducto, setEliminandoProducto] = useState(false);
   const [errorEliminarProducto, setErrorEliminarProducto] = useState("");
@@ -145,8 +140,8 @@ function S_stock() {
 
   /* ---------- Datos sin los elementos recién eliminados ---------- */
   const productos = useMemo(
-    () => productosRaw.filter((p) => !idsProductosEliminados.includes(p.id)),
-    [productosRaw, idsProductosEliminados]
+    () => productosRaw,
+    [productosRaw]
   );
   const tablaCategorias = useMemo(
     () => tablaCategoriasRaw.filter((c) => !idsCategoriasEliminadas.includes(c.id)),
@@ -295,7 +290,7 @@ function S_stock() {
     }
 
     setGuardandoCat(true);
-    // API: POST /categorias  ->  backend/app/api/v1/catalogo.py
+    // API: POST /categorias  ->  backend/app/api/v1/inventario.py
     const { data, error: errorInsert } = await db
       .from("categorias")
       .insert({
@@ -342,8 +337,8 @@ function S_stock() {
       .filter((p) => normalizar(p.categoria || SIN_CATEGORIA) === categoria.clave)
       .map((p) => p.id);
 
-    // API: POST /categorias/eliminar  ->  backend/app/api/v1/catalogo.py (eliminar_categoria)
-    const { error: errorRpc } = await db.rpc("eliminar_categoria", {
+    // API: PATCH /categorias/{id}/activo  ->  backend/app/api/v1/categorias.py (se desactiva, no se elimina)
+    const { error: errorRpc } = await db.rpc("desactivar_categoria", {
       p_categoria_id: categoria.id != null ? String(categoria.id) : null,
       p_producto_ids: idsAfectados,
     });
@@ -351,7 +346,7 @@ function S_stock() {
     if (errorRpc) {
       setEliminandoCategoria(false);
       setErrorEliminarCategoria(
-        `No se pudo eliminar la categoría (no se hizo ningún cambio): ${errorRpc.message}`
+        `No se pudo desactivar la categoría (no se hizo ningún cambio): ${errorRpc.message}`
       );
       return;
     }
@@ -367,8 +362,8 @@ function S_stock() {
     botonCerrarEliminarCategoria.current?.click();
     mostrarExito(
       idsAfectados.length > 0
-        ? `Categoría "${categoria.nombre}" eliminada. ${idsAfectados.length} producto(s) pasaron a "${SIN_CATEGORIA}".`
-        : `Categoría "${categoria.nombre}" eliminada.`
+        ? `Categoría "${categoria.nombre}" desactivada. ${idsAfectados.length} producto(s) pasaron a "${SIN_CATEGORIA}".`
+        : `Categoría "${categoria.nombre}" desactivada.`
     );
   };
 
@@ -386,7 +381,9 @@ function S_stock() {
       umbral_minimo: fila.umbral_minimo ?? 0,
       ubicacion: fila.ubicacion ?? "",
       precio: fila.precio ?? 0,
+      imagen_miniatura: fila.imagen_miniatura ?? null,
     });
+    setImagenEdicion(null);
   };
 
   const manejarCambioForm = (evento) => {
@@ -412,9 +409,9 @@ function S_stock() {
     }
 
     setGuardando(true);
-    // API: PATCH /productos/{id}  ->  backend/app/api/v1/catalogo.py
+    // API: PATCH /materiales/{id}  ->  backend/app/api/v1/inventario.py
     const { error: errorUpdate } = await db
-      .from("productos")
+      .from("materiales")
       .update({
         codigo: form.codigo.trim(),
         nombre: form.nombre.trim(),
@@ -425,18 +422,31 @@ function S_stock() {
         precio: Number(form.precio),
       })
       .eq("id", form.id);
-    setGuardando(false);
 
     if (errorUpdate) {
+      setGuardando(false);
       setErrorEdicion(`No se pudo guardar: ${errorUpdate.message}`);
       return;
     }
+
+    // Imagen nueva (opcional): se sube a Cloudinary a través del backend.
+    if (imagenEdicion) {
+      try {
+        // API: POST /productos/{id}/imagen  ->  backend/app/api/v1/inventario.py (Cloudinary)
+        await apiSubirArchivo(`/productos/${form.id}/imagen`, imagenEdicion);
+      } catch (errorImagen) {
+        setGuardando(false);
+        setErrorEdicion(`Los datos se guardaron, pero la imagen no se pudo subir: ${errorImagen.message}`);
+        return;
+      }
+    }
+    setGuardando(false);
 
     botonCerrarEdicion.current?.click();
     mostrarExito("Producto actualizado correctamente.");
   };
 
-  /* ---------- Eliminar producto ---------- */
+  /* ---------- Activar / desactivar producto (no se elimina) ---------- */
   const prepararEliminarProducto = (fila) => {
     setErrorEliminarProducto("");
     setProductoAEliminar(fila);
@@ -445,31 +455,22 @@ function S_stock() {
   const eliminarProducto = async () => {
     const fila = productoAEliminar;
     if (!fila) return;
+    const activar = fila.activo === false;
 
     setErrorEliminarProducto("");
     setEliminandoProducto(true);
-    // API: DELETE /productos/{id}  ->  backend/app/api/v1/catalogo.py
-    const { data: borrados, error: errorDelete } = await db
-      .from("productos")
-      .delete()
-      .eq("id", fila.id)
-      .select();
+    try {
+      // API: PATCH /materiales/{id}/activo  ->  backend/app/api/v1/inventario.py
+      await cambiarActivoMaterialApi(fila.id, activar);
+    } catch (error) {
+      setEliminandoProducto(false);
+      setErrorEliminarProducto(`No se pudo ${activar ? "activar" : "desactivar"}: ${error.message}`);
+      return;
+    }
     setEliminandoProducto(false);
 
-    if (errorDelete) {
-      setErrorEliminarProducto(`No se pudo eliminar: ${errorDelete.message}`);
-      return;
-    }
-    if (!borrados || borrados.length === 0) {
-      setErrorEliminarProducto(
-        "Supabase no borró nada. Revisa que exista una política (RLS) de DELETE en la tabla productos."
-      );
-      return;
-    }
-
-    setIdsProductosEliminados((actual) => [...actual, fila.id]);
     botonCerrarEliminarProducto.current?.click();
-    mostrarExito(`Producto "${fila.nombre}" eliminado correctamente.`);
+    mostrarExito(`Producto "${fila.nombre}" ${activar ? "activado" : "desactivado"} correctamente.`);
   };
 
   return (
@@ -539,12 +540,12 @@ function S_stock() {
                   </span>
                 )}
 
-                {/* "Sin categoría" es automática y no se puede eliminar */}
+                {/* "Sin categoría" es automática y no se puede desactivar */}
                 {!categoria.sinCategoria && (
                   <button
                     type="button"
                     className="categoria-eliminar"
-                    title="Eliminar categoría"
+                    title="Desactivar categoría"
                     data-bs-toggle="modal"
                     data-bs-target="#modalEliminarCategoria"
                     onClick={(e) => {
@@ -618,9 +619,22 @@ function S_stock() {
                   </tr>
                 ) : (
                   paginados.map((fila) => (
-                    <tr key={fila.id}>
+                    <tr key={fila.id} style={fila.activo === false ? { opacity: 0.6 } : undefined}>
                       <td>{fila.codigo}</td>
-                      <td>{fila.nombre}</td>
+                      <td>
+                        <span className="d-inline-flex align-items-center gap-2">
+                          {fila.imagen_miniatura && (
+                            <img
+                              src={fila.imagen_miniatura}
+                              alt=""
+                              loading="lazy"
+                              style={{ width: 34, height: 34, objectFit: "cover", borderRadius: 8, background: "#fff" }}
+                            />
+                          )}
+                          {fila.nombre}
+                          {fila.activo === false && <span className="badge bg-secondary">Desactivado</span>}
+                        </span>
+                      </td>
                       <td>{fila.categoria}</td>
                       <td>{fila.stock_actual}</td>
                       <td>{fila.ubicacion || "—"}</td>
@@ -649,12 +663,12 @@ function S_stock() {
                         <button
                           type="button"
                           className="btn-detalle btn-eliminar"
-                          title="Eliminar producto"
+                          title={fila.activo === false ? "Activar producto" : "Desactivar producto"}
                           data-bs-toggle="modal"
                           data-bs-target="#modalEliminarProducto"
                           onClick={() => prepararEliminarProducto(fila)}
                         >
-                          <i className="bi bi-trash"></i>
+                          <i className={`bi ${fila.activo === false ? "bi-check-circle" : "bi-slash-circle"}`}></i>
                         </button>
                       </td>
                     </tr>
@@ -809,6 +823,15 @@ function S_stock() {
                   <label className="form-label">Precio unitario</label>
                   <input type="number" min="0" step="any" className="form-control" name="precio" value={form.precio} onChange={manejarCambioForm} />
                 </div>
+
+                <div className="col-12">
+                  <SelectorImagen
+                    etiqueta="Imagen del producto"
+                    archivo={imagenEdicion}
+                    alCambiar={setImagenEdicion}
+                    urlActual={form.imagen_miniatura}
+                  />
+                </div>
               </div>
             </div>
 
@@ -910,14 +933,14 @@ function S_stock() {
         </div>
       </div>
 
-      {/* ================= MODAL ELIMINAR PRODUCTO ================= */}
+      {/* ================= MODAL ACTIVAR / DESACTIVAR PRODUCTO ================= */}
       <div className="modal fade" id="modalEliminarProducto" tabIndex="-1">
         <div className="modal-dialog modal-dialog-centered">
           <div className="modal-content">
             <div className="modal-header encabezado-ficha">
               <div className="titulo-ficha">
-                <i className="bi bi-trash"></i>
-                <h2>Eliminar producto</h2>
+                <i className={`bi ${productoAEliminar?.activo === false ? "bi-check-circle" : "bi-slash-circle"}`}></i>
+                <h2>{productoAEliminar?.activo === false ? "Activar producto" : "Desactivar producto"}</h2>
               </div>
               <img src={logo} alt="Logo" className="logo-modal" />
             </div>
@@ -927,11 +950,15 @@ function S_stock() {
                 <div className="alert alert-danger">{errorEliminarProducto}</div>
               )}
               <p className="mb-1">
-                ¿Seguro que quieres eliminar{" "}
+                ¿Seguro que quieres {productoAEliminar?.activo === false ? "activar" : "desactivar"}{" "}
                 <strong>{productoAEliminar?.nombre || "este producto"}</strong>
                 {productoAEliminar?.codigo ? ` (${productoAEliminar.codigo})` : ""}?
               </p>
-              <small className="text-muted">Esta acción no se puede deshacer.</small>
+              <small className="text-muted">
+                {productoAEliminar?.activo === false
+                  ? "Volverá a mostrarse en la tienda, en las alertas y en los informes."
+                  : "No se elimina: conserva su historial, pero deja de mostrarse en la tienda, en las alertas y en los informes. Puedes activarlo de nuevo cuando quieras."}
+              </small>
             </div>
 
             <div className="modal-footer">
@@ -949,7 +976,11 @@ function S_stock() {
                 onClick={eliminarProducto}
                 disabled={eliminandoProducto}
               >
-                {eliminandoProducto ? "Eliminando…" : "Sí, eliminar"}
+                {eliminandoProducto
+                  ? "Guardando…"
+                  : productoAEliminar?.activo === false
+                    ? "Sí, activar"
+                    : "Sí, desactivar"}
               </button>
             </div>
           </div>
@@ -962,8 +993,8 @@ function S_stock() {
           <div className="modal-content">
             <div className="modal-header encabezado-ficha">
               <div className="titulo-ficha">
-                <i className="bi bi-trash"></i>
-                <h2>Eliminar categoría</h2>
+                <i className="bi bi-slash-circle"></i>
+                <h2>Desactivar categoría</h2>
               </div>
               <img src={logo} alt="Logo" className="logo-modal" />
             </div>
@@ -973,14 +1004,14 @@ function S_stock() {
                 <div className="alert alert-danger">{errorEliminarCategoria}</div>
               )}
               <p className="mb-1">
-                ¿Seguro que quieres eliminar la categoría{" "}
+                ¿Seguro que quieres desactivar la categoría{" "}
                 <strong>{categoriaAEliminar?.nombre}</strong>?
               </p>
               {categoriaAEliminar && (conteoPorClave[categoriaAEliminar.clave] || 0) > 0 ? (
                 <small className="text-muted">
                   Tiene <strong>{conteoPorClave[categoriaAEliminar.clave]}</strong>{" "}
                   {conteoPorClave[categoriaAEliminar.clave] === 1 ? "producto" : "productos"}.
-                  No se borrarán: pasarán a "{SIN_CATEGORIA}".
+                  No se borrarán: pasarán a "{SIN_CATEGORIA}". La categoría no se elimina, solo se desactiva.
                 </small>
               ) : (
                 <small className="text-muted">No tiene productos asociados.</small>
@@ -1002,7 +1033,7 @@ function S_stock() {
                 onClick={eliminarCategoria}
                 disabled={eliminandoCategoria}
               >
-                {eliminandoCategoria ? "Eliminando…" : "Sí, eliminar"}
+                {eliminandoCategoria ? "Desactivando…" : "Sí, desactivar"}
               </button>
             </div>
           </div>

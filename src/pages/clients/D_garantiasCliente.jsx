@@ -1,34 +1,14 @@
+/**
+ * Garantías del cliente · radicar, ver, editar y cancelar solicitudes, con foto de evidencia. Usa /garantias.
+ */
 import { useMemo, useState, useEffect } from "react";
 import Swal from "sweetalert2";
 import ClienteLayout from "../../components/ClienteLayout";
 import { db } from "../../api/db";
+import { apiSubirArchivo } from "../../api/client";
+import SelectorImagen from "../../components/SelectorImagen";
 import { useAuth } from "../../context/AuthContext";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
-
-// Importación de Imágenes de Evidencia (Heredadas de Archivo B)
-import amoladora from "../../assets/img/AmoladoraesEsmeril.jpeg";
-import cajaHerramientas from "../../assets/img/Caja de Herramientas Grande.jpg";
-import herramientas from "../../assets/img/herramientas.jpeg";
-import kitHerramientas from "../../assets/img/Kit herramientas.jpeg";
-import pulidora from "../../assets/img/Pulidora.jpeg";
-import pulidora2 from "../../assets/img/Pulidora2.jpeg";
-import setBrocas from "../../assets/img/Setbrocas.jpg";
-import taladroElectrico from "../../assets/img/Taladro Electrico.webp";
-import taladroInalambrico from "../../assets/img/TaladroInalambrico20V.jpg";
-
-const IMAGENES_EVIDENCIA = [
-  { nombre: "AmoladoraesEsmeril.jpeg", src: amoladora, label: "Amoladora / Esmeril" },
-  { nombre: "Caja de Herramientas Grande.jpg", src: cajaHerramientas, label: "Caja de Herramientas" },
-  { nombre: "herramientas.jpeg", src: herramientas, label: "Herramientas Varias" },
-  { nombre: "Kit herramientas.jpeg", src: kitHerramientas, label: "Kit de Herramientas" },
-  { nombre: "Pulidora.jpeg", src: pulidora, label: "Pulidora Principal" },
-  { nombre: "Pulidora2.jpeg", src: pulidora2, label: "Pulidora Secundaria" },
-  { nombre: "Setbrocas.jpg", src: setBrocas, label: "Set de Brocas" },
-  { nombre: "Taladro Electrico.webp", src: taladroElectrico, label: "Taladro Eléctrico" },
-  { nombre: "TaladroInalambrico20V.jpg", src: taladroInalambrico, label: "Taladro Inalámbrico 20V" },
-];
-
-const getSrcByNombre = (nombre) => IMAGENES_EVIDENCIA.find((i) => i.nombre === nombre)?.src;
 
 const ESTADO_CFG = {
   pendiente: { tono: "warn", icon: "fa-solid fa-clock-rotate-left", pillIcon: "fa-solid fa-circle-notch fa-spin", titulo: "Solicitud pendiente", estadoTexto: "Pendiente" },
@@ -51,7 +31,7 @@ const TIPOS_FALLA = ["Fallo de Fábrica", "Producto Defectuoso", "Avería en Tra
 export default function D_garantiasCliente() {
   const { usuario, perfil } = useAuth();
 
-  // Conexiones en tiempo real Supabase (Rutas intactas del Archivo A)
+  // Garantías y pedidos del cliente (se actualizan solos)
   const { datos: garantias, cargando, error } = useRealtimeTable("garantias", {
     orderBy: "fecha",
     ascending: false,
@@ -76,7 +56,7 @@ export default function D_garantiasCliente() {
   const [tipoReclamo, setTipoReclamo] = useState("");
   const [motivo, setMotivo] = useState("");
   const [observacion, setObservacion] = useState("");
-  const [imagenSel, setImagenSel] = useState("");
+  const [evidencia, setEvidencia] = useState(null); // foto elegida; se sube a Cloudinary al guardar
   const [enviando, setEnviando] = useState(false);
 
   // Filtrado de lista de garantías
@@ -109,7 +89,7 @@ export default function D_garantiasCliente() {
     setTipoReclamo("");
     setMotivo("");
     setObservacion("");
-    setImagenSel("");
+    setEvidencia(null);
     setModalNueva(true);
   };
 
@@ -147,7 +127,7 @@ export default function D_garantiasCliente() {
 
     try {
       // API: POST /garantias  ->  backend/app/api/v1/garantias.py
-      const { error: errorInsert } = await db.from("garantias").insert({
+      const { data: nueva, error: errorInsert } = await db.from("garantias").insert({
         orden_id: pedidoSel.id,
         numero_orden: pedidoSel.codigo || `ORD-${pedidoSel.id}`,
         cliente_id: usuario?.id,
@@ -156,19 +136,30 @@ export default function D_garantiasCliente() {
         producto: pedidoSel.producto_nombre,
         motivo: `${tipoReclamo}: ${motivo}`,
         observacion: observacion.trim(),
-        imagen_nombre: imagenSel,
+        imagen_nombre: evidencia?.name || "",
         estado: "pendiente",
         fecha: fechaAhora,
         observaciones: [obsInicial],
         bitacora: [bitInicial],
-      });
+      }).select().single();
 
       if (errorInsert) throw errorInsert;
 
+      // Foto de evidencia (opcional): se sube a Cloudinary a través del backend.
+      let avisoFoto = "";
+      if (evidencia) {
+        try {
+          // API: POST /garantias/{id}/evidencia  ->  backend/app/api/v1/garantias.py (Cloudinary)
+          await apiSubirArchivo(`/garantias/${nueva.id}/evidencia`, evidencia);
+        } catch (errorFoto) {
+          avisoFoto = ` Tu solicitud quedó registrada, pero la foto no se pudo subir: ${errorFoto.message}`;
+        }
+      }
+
       Swal.fire({
         title: "Solicitud radicada",
-        text: "Tu solicitud de garantía fue enviada correctamente. Te avisaremos cuando el equipo la revise.",
-        icon: "success",
+        text: `Tu solicitud de garantía fue enviada correctamente. Te avisaremos cuando el equipo la revise.${avisoFoto}`,
+        icon: avisoFoto ? "warning" : "success",
         confirmButtonColor: "#E8600C",
       });
 
@@ -190,7 +181,7 @@ export default function D_garantiasCliente() {
     setGarantiaSel(g);
     setMotivo(g.motivo || "");
     setObservacion(g.observacion || "");
-    setImagenSel(g.imagen_nombre || "");
+    setEvidencia(null);
     setModalEdicion(true);
   };
 
@@ -229,13 +220,17 @@ export default function D_garantiasCliente() {
         .update({
           motivo,
           observacion: observacion.trim(),
-          imagen_nombre: imagenSel,
           observaciones: nuevasObs,
           bitacora: nuevaBitacora,
         })
         .eq("id", garantiaSel.id);
 
       if (errorUpdate) throw errorUpdate;
+
+      if (evidencia) {
+        // API: POST /garantias/{id}/evidencia  ->  backend/app/api/v1/garantias.py (Cloudinary)
+        await apiSubirArchivo(`/garantias/${garantiaSel.id}/evidencia`, evidencia);
+      }
 
       Swal.fire({
         title: "Garantía actualizada",
@@ -332,20 +327,13 @@ export default function D_garantiasCliente() {
   const cerrarEdicion = () => setModalEdicion(false);
 
   const selectorEvidencia = (
-    <div className="cp-evidencias">
-      {IMAGENES_EVIDENCIA.map((img) => (
-        <button
-          type="button"
-          key={img.nombre}
-          onClick={() => setImagenSel(img.nombre)}
-          className={`cp-evidencia ${imagenSel === img.nombre ? "is-sel" : ""}`}
-          title={img.label}
-        >
-          <img src={img.src} alt={img.label} />
-          <span>{img.label}</span>
-        </button>
-      ))}
-    </div>
+    <SelectorImagen
+      etiqueta="Foto de evidencia"
+      archivo={evidencia}
+      alCambiar={setEvidencia}
+      urlActual={garantiaSel?.evidencia_miniatura}
+      ayuda="Sube una foto clara del daño o la falla. Opcional."
+    />
   );
 
   const cabeceraModal = (icono, titulo, alCerrar) => (
@@ -511,12 +499,12 @@ export default function D_garantiasCliente() {
                 </div>
               </div>
 
-              {garantiaSel.imagen_nombre && (
+              {(garantiaSel.evidencia_url || garantiaSel.imagen_nombre) && (
                 <div className="cp-bloque">
                   <div className="cp-bloque__head"><i className="fa-solid fa-image"></i>Evidencia adjunta</div>
                   <div className="cp-bloque__body text-center">
-                    {getSrcByNombre(garantiaSel.imagen_nombre) ? (
-                      <img src={getSrcByNombre(garantiaSel.imagen_nombre)} alt="Evidencia" />
+                    {garantiaSel.evidencia_url ? (
+                      <img src={garantiaSel.evidencia_url} alt="Evidencia" />
                     ) : (
                       <span className="cp-nota">Evidencia: {garantiaSel.imagen_nombre}</span>
                     )}
@@ -572,7 +560,6 @@ export default function D_garantiasCliente() {
                   <textarea className="form-control" id="cp-edit-obs" rows="2" value={observacion} onChange={(e) => setObservacion(e.target.value)} />
                 </div>
                 <div>
-                  <span className="cp-label">Cambiar imagen de evidencia</span>
                   {selectorEvidencia}
                 </div>
               </div>

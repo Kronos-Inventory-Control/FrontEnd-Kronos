@@ -65,7 +65,7 @@ export default function D_garantiasProveedor() {
 
       setSolicitudSeleccionada((prev) => (prev ? { ...prev, estado: nuevoEstado, observacion } : prev));
     } catch (err) {
-      Swal.fire({ icon: "error", title: "No se pudo actualizar", text: err.message, confirmButtonColor: "#933c9e" });
+      Swal.fire({ icon: "error", title: "No se pudo actualizar", text: err.message, confirmButtonColor: "#E8600C" });
     } finally {
       setGuardando(false);
     }

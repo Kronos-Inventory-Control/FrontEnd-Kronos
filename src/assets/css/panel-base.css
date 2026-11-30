@@ -1,17 +1,4 @@
-/* ==========================================================
-   KRONOS · PANEL-BASE.CSS
-   Base compartida por TODAS las páginas del panel interno
-   (header, aside, botones, badges, layout, responsive).
-   Migrado desde Actualizacion/Maquetacion/css/panel-base.css.
-
-   Diferencia con el original: el menú móvil y el acordeón ya
-   no dependen de un <input type="checkbox"> oculto, sino de
-   clases que agrega React (useState) sobre .contenedor y
-   .item-acordeon. Se conservan también los selectores del
-   checkbox por si conviven páginas antiguas, pero el estado
-   real lo maneja React.
-   ========================================================== */
-
+/* Base del panel del jefe y del proveedor · estructura general: encabezado, menú lateral y contenido. */
 @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
 
 :root {

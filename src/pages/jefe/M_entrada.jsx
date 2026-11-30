@@ -1,33 +1,17 @@
+/**
+ * Entrada de material · registra el ingreso de unidades y crea el material si es nuevo (con su imagen). Usa /productos y /movimientos.
+ */
 import { useMemo, useState } from "react";
 import Swal from "sweetalert2";
 import "../../assets/css/M_entradas.css";
 import { db } from "../../api/db";
+import { registrarEntradaApi } from "../../api/inventarioApi";
+import { apiSubirArchivo } from "../../api/client";
+import SelectorImagen from "../../components/SelectorImagen";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
 import { useAuth } from "../../context/AuthContext";
 import { useCategorias } from "../../hooks/useCategorias";
 
-/**
- * Movimientos · Registrar entrada de material — ahora con afectación
- * real de stock en Supabase (sección 4 del prompt):
- *
- *   - Si el nombre escrito coincide con un producto ya existente en
- *     `productos`, se SUMA la cantidad a su `stock_actual`.
- *   - Si no existe, se crea un producto nuevo con esa cantidad como
- *     stock inicial (usando marca/modelo/categoría como datos del
- *     nuevo material, ya que el formulario original permitía ambos
- *     casos: reabastecer o dar de alta un material).
- *   - Cada operación queda registrada en `movimientos` con tipo
- *     "entrada", cantidad, motivo, responsable (usuario autenticado)
- *     y fecha.
- *   - Precio unitario y ubicación en bodega:
- *       · Material NUEVO  -> ambos son obligatorios y se guardan en `productos`.
- *       · Material EXISTENTE -> se precargan con los valores actuales; si el
- *         usuario los cambia se actualizan, y si los deja vacíos NO se borra
- *         lo que ya había.
- *   - Categorías: se leen en tiempo real de la tabla `categorias` de Supabase
- *     (hook useCategorias), así que las que se crean o eliminan en Stock se
- *     reflejan aquí al instante.
- */
 
 const ESTADO_INICIAL = {
   nombre: "",
@@ -43,7 +27,8 @@ const ESTADO_INICIAL = {
 function M_entrada() {
   const [form, setForm] = useState(ESTADO_INICIAL);
   const [guardando, setGuardando] = useState(false);
-  const { datos: productos } = useRealtimeTable("productos");
+  const [imagen, setImagen] = useState(null); // archivo elegido; se sube a Cloudinary al guardar
+  const { datos: productos } = useRealtimeTable("materiales");
   const { categorias } = useCategorias();
   const { perfil, usuario } = useAuth();
 
@@ -122,7 +107,7 @@ function M_entrada() {
       return;
     }
 
-    // Un material nuevo también necesita categoría (la lista viene de Supabase).
+    // Un material nuevo también necesita categoría (la lista viene del backend).
     if (!productoExistente && !form.categoria) {
       Swal.fire({
         title: "Falta la categoría",
@@ -145,58 +130,55 @@ function M_entrada() {
         if (ubicacion && ubicacion !== (productoExistente.ubicacion || "")) cambios.ubicacion = ubicacion;
 
         if (Object.keys(cambios).length > 0) {
-          // API: PATCH /productos/{id}  ->  backend/app/api/v1/catalogo.py
+          // API: PATCH /materiales/{id}  ->  backend/app/api/v1/inventario.py
           const { error } = await db
-            .from("productos")
+            .from("materiales")
             .update(cambios)
             .eq("id", productoExistente.id);
           if (error) throw error;
         }
-      } else {
-        // API: POST /productos  ->  backend/app/api/v1/catalogo.py
-        const { data, error } = await db
-          .from("productos")
-          .insert({
-            nombre: form.nombre.trim(),
-            categoria: form.categoria,
-            stock_actual: 0, // lo suma el movimiento de entrada
-            umbral_minimo: 5,
-            ubicacion,
-            precio,
-            codigo: form.modelo || null,
-          })
-          .select()
-          .single();
-        if (error) throw error;
-        productoId = data.id;
       }
 
-      const detalles = ["Entrada de material"];
-      if (form.marca) detalles.push(`Marca: ${form.marca}`);
-      if (form.modelo) detalles.push(`Modelo: ${form.modelo}`);
-      if (precio !== null) detalles.push(`Precio unitario: $${precio.toLocaleString("es-CO")}`);
-      if (ubicacion) detalles.push(`Ubicación: ${ubicacion}`);
-
       const responsable = perfil?.nombre || usuario?.email || "Jefe";
-      // API: POST /movimientos  ->  backend/app/api/v1/movimientos.py
-      const { error: errorMovimiento } = await db.from("movimientos").insert({
-        producto_id: productoId,
-        tipo: "entrada",
+      // API: POST /movimientos/entradas  ->  backend/app/api/v1/movimientos.py
+      // UNA sola llamada atómica: si el material es nuevo lo crea, suma la cantidad al stock y
+      // guarda el movimiento «entrada». Si algo falla no queda nada a medias.
+      const resultado = await registrarEntradaApi({
+        idMaterial: productoExistente?.id,
+        nombre: form.nombre.trim(),
+        unidad: form.unidad,
+        marca: form.marca || null,
+        modelo: form.modelo || null,
+        categoria: form.categoria || null,
         cantidad,
-        motivo: detalles.join(" · "),
+        precioUnitario: precio,
+        ubicacion: ubicacion || null,
+        codigo: form.modelo || null,
         responsable,
       });
-      if (errorMovimiento) throw errorMovimiento;
+      productoId = resultado.material.id;
+
+      // Imagen del producto (opcional): se sube a Cloudinary a través del backend.
+      let avisoImagen = "";
+      if (imagen) {
+        try {
+          // API: POST /productos/{id}/imagen  ->  backend/app/api/v1/inventario.py (Cloudinary)
+          await apiSubirArchivo(`/productos/${productoId}/imagen`, imagen);
+        } catch (errorImagen) {
+          avisoImagen = ` La entrada quedó registrada, pero la imagen no se pudo subir: ${errorImagen.message}`;
+        }
+      }
 
       Swal.fire({
         title: "¡Entrada registrada!",
-        text: `Se registró la entrada de ${cantidad} unidad(es) de "${form.nombre}".`,
-        icon: "success",
+        text: `Se registró la entrada de ${cantidad} unidad(es) de "${form.nombre}".${avisoImagen}`,
+        icon: avisoImagen ? "warning" : "success",
         confirmButtonColor: "#E8600C",
         confirmButtonText: "Entendido",
       });
 
       setForm(ESTADO_INICIAL);
+      setImagen(null);
     } catch (error) {
       Swal.fire({ title: "No se pudo registrar", text: error.message, icon: "error", confirmButtonColor: "#E8600C" });
     } finally {
@@ -304,6 +286,16 @@ function M_entrada() {
                   <option key={u} value={u} />
                 ))}
               </datalist>
+            </div>
+
+            <div className="col-12">
+              <SelectorImagen
+                etiqueta="Imagen del producto"
+                archivo={imagen}
+                alCambiar={setImagen}
+                urlActual={productoExistente?.imagen_miniatura}
+                ayuda="Se muestra en la tienda. Opcional."
+              />
             </div>
 
             <div className="col-12">

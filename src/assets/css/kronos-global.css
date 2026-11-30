@@ -1,7 +1,4 @@
-/* ==========================================================
-   KRONOS · Apariencia y Tema Global Unificado
-   Migrado desde Actualizacion/Maquetacion/css/kronos-global.css
-   ========================================================== */
+/* Estilos globales · colores, tema claro/oscuro y tipografía. */
 :root,
 [data-theme="light"] {
     color-scheme: light;

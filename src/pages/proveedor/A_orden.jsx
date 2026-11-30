@@ -1,3 +1,6 @@
+/**
+ * Órdenes del proveedor · consulta las órdenes recibidas y responde a ellas. Usa /ordenes-compra.
+ */
 import { useMemo, useState } from "react";
 import { Modal } from "bootstrap";
 import Swal from "sweetalert2";
@@ -17,22 +20,6 @@ const ETIQUETA_ESTADO = {
   rechazada: "Rechazada",
 };
 
-/**
- * Portal del proveedor · Órdenes de compra.
- *
- * Conectado en tiempo real a `ordenes_compra` (misma tabla que usa el
- * jefe en A_historial.jsx), filtrado por `proveedor_id` = la ficha de
- * este proveedor. Cada fila de esa tabla YA es un material con su
- * cantidad (no existe una lista de "materiales" por orden en el
- * esquema real), así que el modal de detalle muestra una sola fila —
- * se quitó el sub-listado con botones "sí/no" por material que tenía
- * la maqueta original, dejando solo confirmar/rechazar la orden
- * completa (como se acordó en la reunión del 16/09).
- *
- * Confirmar -> estado "confirmada".
- * Rechazar  -> pide motivo (obligatorio) y lo guarda en `observacion`,
- *              estado "rechazada".
- */
 export default function ProveedorOrdenes() {
   const { proveedor } = useMiProveedor();
   const { datos: ordenes, cargando, error } = useRealtimeTable("ordenes_compra", {
@@ -85,12 +72,12 @@ export default function ProveedorOrdenes() {
         title: nuevoEstado === "confirmada" ? "¡Orden confirmada!" : "Orden rechazada",
         text:
           nuevoEstado === "confirmada"
-            ? "Kronos verá tu confirmación de inmediato."
+            ? "Kronos verá tu confirmación de inmediato y el stock del material ya se actualizó."
             : "Se notificó el motivo del rechazo.",
-        confirmButtonColor: "#8d86c9",
+        confirmButtonColor: "#E8600C",
       });
     } catch (err) {
-      Swal.fire({ icon: "error", title: "No se pudo actualizar", text: err.message, confirmButtonColor: "#933c9e" });
+      Swal.fire({ icon: "error", title: "No se pudo actualizar", text: err.message, confirmButtonColor: "#E8600C" });
     } finally {
       setGuardando(false);
     }
@@ -100,10 +87,10 @@ export default function ProveedorOrdenes() {
     if (!ordenSeleccionada) return;
     Swal.fire({
       title: `¿Confirmar Orden #${ordenSeleccionada.codigo}?`,
-      text: "Se notificará a Kronos que la orden está procesada.",
+      text: "Se notificará a Kronos y la cantidad pedida se sumará a su stock.",
       icon: "question",
       showCancelButton: true,
-      confirmButtonColor: "#8d86c9",
+      confirmButtonColor: "#E8600C",
       cancelButtonColor: "#6c757d",
       confirmButtonText: "Sí, enviar confirmación",
       cancelButtonText: "Revisar de nuevo",
@@ -121,7 +108,7 @@ export default function ProveedorOrdenes() {
       input: "text",
       inputPlaceholder: "Ej. No hay stock del material solicitado...",
       showCancelButton: true,
-      confirmButtonColor: "#933c9e",
+      confirmButtonColor: "#E8600C",
       cancelButtonColor: "#6c757d",
       confirmButtonText: "Sí, rechazar orden",
       cancelButtonText: "Volver",

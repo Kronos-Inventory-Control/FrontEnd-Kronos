@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { db } from "../api/db";
+import { suscribirCambios } from "../api/cambios";
 
 /** Cada cuántos milisegundos se refrescan los datos mientras la pestaña está visible. */
 const INTERVALO_REFRESCO_MS = 15000;
@@ -7,10 +8,11 @@ const INTERVALO_REFRESCO_MS = 15000;
 /**
  * Hook genérico de lectura para una tabla del backend (GET /api/v1/...).
  *
- * Carga los datos al montar y los mantiene al día: se recargan cada 15 s
- * mientras la pestaña está visible y al volver a ella. (Antes se usaba
- * Supabase Realtime; ahora el backend es una API REST, así que se consulta
- * periódicamente.)
+ * Carga los datos al montar y los mantiene al día de tres formas:
+ *   1. Al instante, cuando cualquier pantalla crea, edita o elimina algo de esa tabla
+ *      (avisos de api/cambios.js): no hace falta recargar la página.
+ *   2. Cada 15 s mientras la pestaña está visible (cambios hechos por otras personas).
+ *   3. Al volver a la pestaña.
  *
  * @param {string} tabla - nombre lógico de la tabla (productos, movimientos,
  *        proveedores, ordenes_compra, garantias, reportes_generados, categorias).
@@ -67,12 +69,17 @@ export function useRealtimeTable(tabla, opciones = {}) {
     };
     const temporizador = setInterval(refrescar, INTERVALO_REFRESCO_MS);
     document.addEventListener("visibilitychange", refrescar);
+    // Cambios hechos desde esta misma sesión: se actualiza de inmediato.
+    const cancelarAvisos = suscribirCambios((tablas) => {
+      if (tablas.includes(tabla)) recargar();
+    });
 
     return () => {
       clearInterval(temporizador);
       document.removeEventListener("visibilitychange", refrescar);
+      cancelarAvisos();
     };
-  }, [recargar, filtroPendiente]);
+  }, [recargar, filtroPendiente, tabla]);
 
   return { datos, cargando, error, recargar, setDatos };
 }

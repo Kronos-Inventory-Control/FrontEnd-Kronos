@@ -1,13 +1,4 @@
-/* ==========================================================
-   KRONOS · A_registrarPorveedor-jefe.css
-   Estilos EXCLUSIVOS del contenido de "Registrar Proveedor".
-   Migrado desde Actualizacion/Maquetacion/css/vistaJefe-proveedores.css.
-
-   REGLA DE ORO:
-   No declara :root, no toca aside, .contenedor, header ni main.
-   No redeclara submenús ni acordeón (viven en kronos-global.css).
-   ========================================================== */
-
+/* Registro de proveedores (jefe). */
 .cabecera-tabla {
     display: block;
     width: 100%;

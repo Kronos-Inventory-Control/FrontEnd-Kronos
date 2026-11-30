@@ -1,3 +1,5 @@
+import { notificarCambioDeRuta } from "./cambios";
+
 /**
  * Cliente HTTP único hacia el backend FastAPI de Kronos.
  *
@@ -98,11 +100,13 @@ function extraerMensaje(estado, cuerpo) {
  * @param {object} [opciones]
  * @param {string} [opciones.metodo="GET"]
  * @param {object} [opciones.cuerpo] - se envía como JSON.
+ * @param {FormData} [opciones.formData] - envío de archivos (multipart); el navegador
+ *        pone el Content-Type con su separador, por eso no se fija a mano.
  * @param {boolean} [opciones.autenticada=true] - si false, no envía el token.
  */
 export async function apiFetch(
   ruta,
-  { metodo = "GET", cuerpo, autenticada = true } = {}
+  { metodo = "GET", cuerpo, formData, autenticada = true } = {}
 ) {
   const cabeceras = { Accept: "application/json" };
   const token = autenticada ? obtenerToken() : null;
@@ -115,7 +119,7 @@ export async function apiFetch(
     respuesta = await fetch(`${API_URL}${ruta}`, {
       method: metodo,
       headers: cabeceras,
-      body: cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined,
+      body: formData ?? (cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined),
     });
   } catch {
     // fetch solo lanza error si no hubo respuesta: servidor apagado, URL
@@ -144,4 +148,61 @@ export async function apiFetch(
   }
 
   return datos;
+}
+
+/**
+ * Sube un archivo (imagen) al backend. Ej.: apiSubirArchivo("/productos/5/imagen", archivo).
+ */
+export async function apiSubirArchivo(ruta, archivo, { campo = "archivo", metodo = "POST" } = {}) {
+  const formData = new FormData();
+  formData.append(campo, archivo);
+  const resultado = await apiFetch(ruta, { metodo, formData });
+  notificarCambioDeRuta(ruta); // la imagen nueva se ve de inmediato en las pantallas
+  return resultado;
+}
+
+/**
+ * Descarga un archivo generado por el backend (PDF, Excel...) y lo guarda en el equipo.
+ * Devuelve el nombre del archivo descargado.
+ */
+export async function apiDescargar(ruta, { nombreRespaldo = "descarga" } = {}) {
+  const token = obtenerToken();
+  let respuesta;
+  try {
+    respuesta = await fetch(`${API_URL}${ruta}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  } catch {
+    throw new ApiError("No se pudo conectar con el servidor. Verifica que el backend esté encendido.");
+  }
+
+  if (!respuesta.ok) {
+    let datos = null;
+    try {
+      datos = await respuesta.json();
+    } catch {
+      datos = null;
+    }
+    if (respuesta.status === 401 && token) {
+      borrarToken();
+      alSesionInvalida?.();
+    }
+    throw new ApiError(extraerMensaje(respuesta.status, datos), respuesta.status);
+  }
+
+  const disposicion = respuesta.headers.get("Content-Disposition") || "";
+  const nombre = /filename="?([^";]+)"?/i.exec(disposicion)?.[1] || nombreRespaldo;
+
+  const blob = await respuesta.blob();
+  const url = URL.createObjectURL(blob);
+  const enlace = document.createElement("a");
+  enlace.href = url;
+  enlace.download = nombre;
+  document.body.appendChild(enlace);
+  enlace.click();
+  enlace.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // Un informe generado queda en el historial de reportes: se refresca al instante.
+  if (ruta.startsWith("/reportes")) notificarCambioDeRuta("/reportes");
+  return nombre;
 }

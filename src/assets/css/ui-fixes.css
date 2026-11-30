@@ -1,13 +1,4 @@
-/* ==========================================================
-   KRONOS · ui-fixes.css
-   Correcciones globales de accesibilidad / contraste / overlays
-   solicitadas en la auditoría (sección 8 del prompt):
-   1) Fondo casi negro/opaco de SweetAlert2 y modales.
-   2) Texto invisible en botones secundarios (ej. "Historial de
-      Movimientos") al alternar modo claro/oscuro.
-   3) Scroll horizontal garantizado en tablas.
-   ========================================================== */
-
+/* Correcciones de interfaz · scroll, responsive y detalles visuales. */
 /* 1) Overlay de SweetAlert2: antes quedaba prácticamente negro sólido.
    Se homogeniza con una opacidad suave + blur, y se fuerza el z-index
    por encima de cualquier modal de Bootstrap abierto detrás. */
@@ -104,4 +95,47 @@ table {
 }
 .form-check-input:focus {
     box-shadow: 0 0 0 0.2rem rgba(232, 96, 12, 0.25);
+}
+
+/* ===== Alertas (SweetAlert2) con los colores de Kronos: naranja y gris, sin azul ni morado ===== */
+.swal2-styled.swal2-confirm {
+    background-color: #e8600c !important;
+    color: #fff !important;
+    border: 0 !important;
+}
+.swal2-styled.swal2-confirm:hover { background-color: #ff7318 !important; }
+.swal2-styled.swal2-cancel {
+    background-color: #4b5058 !important;
+    color: #fff !important;
+}
+.swal2-styled.swal2-deny { background-color: #b42318 !important; }
+.swal2-styled:focus,
+.swal2-styled.swal2-confirm:focus {
+    box-shadow: 0 0 0 3px rgba(232, 96, 12, .35) !important;
+}
+.swal2-input:focus,
+.swal2-textarea:focus,
+.swal2-select:focus {
+    border-color: #e8600c !important;
+    box-shadow: 0 0 0 3px rgba(232, 96, 12, .28) !important;
+}
+/* Iconos: «info» y «pregunta» (azules por defecto) y «advertencia» pasan a naranja */
+.swal2-icon.swal2-info,
+.swal2-icon.swal2-question,
+.swal2-icon.swal2-warning {
+    border-color: #e8600c !important;
+    color: #e8600c !important;
+}
+.swal2-icon.swal2-success { border-color: #15803d !important; color: #15803d !important; }
+.swal2-icon.swal2-success [class^=swal2-success-line] { background-color: #15803d !important; }
+.swal2-icon.swal2-success .swal2-success-ring { border-color: rgba(21, 128, 61, .3) !important; }
+.swal2-timer-progress-bar { background: #e8600c !important; }
+.swal2-loader { border-color: #e8600c transparent #e8600c transparent !important; }
+
+/* Alertas de Bootstrap «informativas» (azules) en naranja suave */
+.alert-info,
+.alert-primary {
+    background-color: var(--k-orange-soft, #fff0e4) !important;
+    border-color: #e8600c !important;
+    color: var(--k-text, #1b1b18) !important;
 }

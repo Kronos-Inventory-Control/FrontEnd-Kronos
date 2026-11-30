@@ -3,6 +3,9 @@ import { useNavigate } from "react-router-dom";
 import ClienteLayout from "../../components/ClienteLayout";
 import { useAuth } from "../../context/AuthContext";
 import { db } from "../../api/db";
+import { suscribirCambios } from "../../api/cambios";
+import EstadoVacio from "../../components/EstadoVacio";
+import LineaTiempoPedido from "../../components/LineaTiempoPedido";
 
 /**
  * Portal del cliente · Mis Pedidos — conectado a `ordenes_compra`.
@@ -56,10 +59,15 @@ export default function M_pedidos() {
     };
     const temporizador = setInterval(refrescar, 15000);
     document.addEventListener("visibilitychange", refrescar);
+    // Al instante cuando cambian los pedidos desde esta sesión (p. ej. tras comprar).
+    const cancelarAvisos = suscribirCambios((tablas) => {
+      if (tablas.includes("ordenes_compra")) cargarPedidos();
+    });
 
     return () => {
       clearInterval(temporizador);
       document.removeEventListener("visibilitychange", refrescar);
+      cancelarAvisos();
     };
   }, [usuario?.id, cargarPedidos]);
 
@@ -79,15 +87,13 @@ export default function M_pedidos() {
       {cargando ? (
         <p className="cp-empty">Cargando tus pedidos…</p>
       ) : pedidos.length === 0 ? (
-        <div className="cp-empty">
-          <i className="bi bi-inbox"></i>
-          Aún no has realizado ningún pedido.
-          <div className="mt-3">
-            <button type="button" className="cp-btn cp-btn--primary" onClick={() => navigate("/")}>
-              <i class="boton" className="bi bi-shop"></i>Ir a la tienda
-            </button>
-          </div>
-        </div>
+        <EstadoVacio
+          icono="bi-bag"
+          titulo="Aún no has realizado ningún pedido"
+          texto="Cuando compres, aquí podrás seguir el estado de cada pedido."
+          accionTexto="Ir a la tienda"
+          onAccion={() => navigate("/")}
+        />
       ) : (
         <div className="cp-lista">
           {pedidos.map((pedido) => {
@@ -112,6 +118,8 @@ export default function M_pedidos() {
                     {zona && (<><br /><i className="bi bi-geo-alt"></i>{zona}</>)}
                     {perfil?.telefono && (<><br /><i className="bi bi-telephone"></i>{perfil.telefono}</>)}
                   </p>
+
+                  <LineaTiempoPedido estado={pedido.estado} fecha={pedido.fecha} />
 
                   <div className="cp-item">
                     <div>

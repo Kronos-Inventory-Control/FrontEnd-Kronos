@@ -1,3 +1,6 @@
+/**
+ * Historial de órdenes · el jefe revisa pedidos de clientes y órdenes a proveedores y cambia su estado. Usa /ordenes-compra.
+ */
 import { useMemo, useState } from "react";
 import { Modal } from "bootstrap";
 import Swal from "sweetalert2";
@@ -6,18 +9,6 @@ import logo from "../../assets/img/logo.png";
 import { db } from "../../api/db";
 import { useRealtimeTable } from "../../hooks/useRealtimeTable";
 
-/**
- * Órdenes de Compra · Historial de Compras — conectado a la tabla
- * `ordenes_compra` (sección 6 del prompt).
- *
- * Esa tabla integra en un solo lugar tanto las órdenes que genera el
- * administrador (columna `origen = "interno"`, ligadas a un proveedor)
- * como las que hace un cliente desde su portal (`origen = "cliente"`,
- * ligadas a un `cliente_id`); aquí se muestra el nombre que corresponda
- * en la columna "Proveedor / Cliente". Al cambiar el estado + guardar
- * una observación, el `update` se sincroniza en tiempo real hacia
- * cualquier cliente que esté viendo esa orden en /cliente/pedidos.
- */
 
 const BADGE_POR_ESTADO = {
   pendiente: "bajo-stock",
@@ -78,6 +69,11 @@ function A_historial() {
     setObservacion(orden.observacion || "");
   };
 
+  // Una orden al proveedor la confirma SOLO el proveedor (al confirmarla sube el stock); y una vez
+  // confirmada ya no cambia. El jefe puede dejarla pendiente o rechazarla.
+  const esOrdenProveedor = ordenSeleccionada?.origen === "interno";
+  const ordenYaConfirmada = ordenSeleccionada?.estado === "confirmada" && esOrdenProveedor;
+
   const actualizarEstado = async (nuevoEstado) => {
     if (!ordenSeleccionada) return;
 
@@ -86,16 +82,14 @@ function A_historial() {
         icon: "warning",
         title: "Falta la observación",
         text: "Escribe el motivo del rechazo antes de continuar.",
-        confirmButtonColor: "#933c9e",
+        confirmButtonColor: "#E8600C",
       });
       return;
     }
 
     setGuardando(true);
     try {
-      // .select() devuelve las filas realmente modificadas. Sin esto, si las
-      // políticas RLS bloquean el update, Supabase responde "ok" con 0 filas
-      // y la pantalla parecería no hacer nada.
+      // Se comprueba que el backend haya modificado la orden antes de mostrar el éxito.
       // API: PATCH /ordenes-compra/{id}  ->  backend/app/api/v1/ordenes.py
       const { data: filasActualizadas, error: errorUpdate } = await db
         .from("ordenes_compra")
@@ -128,10 +122,10 @@ function A_historial() {
         icon: "success",
         title: nuevoEstado === "rechazada" ? "Orden rechazada" : "Orden actualizada",
         text: `La orden ${ordenSeleccionada.codigo} ahora está en estado "${ETIQUETA_ESTADO[nuevoEstado]}".`,
-        confirmButtonColor: "#8d86c9",
+        confirmButtonColor: "#E8600C",
       });
     } catch (error) {
-      Swal.fire({ icon: "error", title: "No se pudo actualizar", text: error.message, confirmButtonColor: "#933c9e" });
+      Swal.fire({ icon: "error", title: "No se pudo actualizar", text: error.message, confirmButtonColor: "#E8600C" });
     } finally {
       setGuardando(false);
     }
@@ -309,6 +303,7 @@ function A_historial() {
                     id="estadoPendiente"
                     checked={estadoSeleccionado === "pendiente"}
                     onChange={() => setEstadoSeleccionado("pendiente")}
+                    disabled={ordenYaConfirmada}
                   />
                   <label className="form-check-label" htmlFor="estadoPendiente">Pendiente</label>
                 </div>
@@ -320,6 +315,7 @@ function A_historial() {
                     id="estadoConfirmada"
                     checked={estadoSeleccionado === "confirmada"}
                     onChange={() => setEstadoSeleccionado("confirmada")}
+                    disabled={esOrdenProveedor}
                   />
                   <label className="form-check-label" htmlFor="estadoConfirmada">Confirmada</label>
                 </div>
@@ -331,10 +327,19 @@ function A_historial() {
                     id="estadoRechazada"
                     checked={estadoSeleccionado === "rechazada"}
                     onChange={() => setEstadoSeleccionado("rechazada")}
+                    disabled={ordenYaConfirmada}
                   />
                   <label className="form-check-label" htmlFor="estadoRechazada">Rechazada</label>
                 </div>
               </div>
+
+              {esOrdenProveedor && (
+                <p className="text-muted small mt-3 mb-0">
+                  {ordenYaConfirmada
+                    ? "El proveedor ya confirmó esta orden y la cantidad ya sumó al stock."
+                    : "Esta orden la confirma el proveedor; al hacerlo, la cantidad pedida se suma al stock."}
+                </p>
+              )}
 
               <div className="mt-4">
                 <label className="form-label fw-semibold" htmlFor="modalObservacion">Observación</label>
@@ -352,10 +357,10 @@ function A_historial() {
             <div className="modal-footer d-flex justify-content-between">
               <button type="button" className="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
               <div className="d-flex gap-2">
-                <button type="button" className="btn btn-outline-danger" id="btnRechazarOrden" onClick={() => actualizarEstado("rechazada")} disabled={guardando}>
+                <button type="button" className="btn btn-outline-danger" id="btnRechazarOrden" onClick={() => actualizarEstado("rechazada")} disabled={guardando || ordenYaConfirmada}>
                   <i className="bi bi-x-circle"></i> Rechazar
                 </button>
-                <button type="button" className="btn btn-naranja fw-bold" id="btnAceptarOrden" onClick={() => actualizarEstado(estadoSeleccionado)} disabled={guardando}>
+                <button type="button" className="btn btn-naranja fw-bold" id="btnAceptarOrden" onClick={() => actualizarEstado(estadoSeleccionado)} disabled={guardando || ordenYaConfirmada}>
                   <i className="bi bi-check-circle"></i> {guardando ? "Guardando…" : "Aceptar orden"}
                 </button>
               </div>

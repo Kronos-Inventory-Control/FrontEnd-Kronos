@@ -1,20 +1,10 @@
+/**
+ * Cerrar sesión · pide confirmación, cierra la sesión en el backend y lleva al inicio.
+ */
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import { useAuth } from "../context/AuthContext";
 
-/**
- * Único flujo de "Cerrar sesión" de toda la app (jefe, proveedor y
- * cliente). Pide confirmación, cierra la sesión en Supabase y deja al
- * usuario SIEMPRE en la página principal ("/" → M_index.jsx).
- *
- * Antes cada header tenía su propia copia de este código y, al cerrar
- * la sesión, ProtectedRoute mandaba a la persona a "/login" antes de
- * que llegara el navigate("/"). Ahora ProtectedRoute también redirige
- * a "/", y todos los botones de salir usan este mismo hook.
- *
- * Uso:  const cerrarSesion = useCerrarSesion();
- *       <button onClick={cerrarSesion}>Salir</button>
- */
 export default function useCerrarSesion() {
   const navigate = useNavigate();
   const { cerrarSesion } = useAuth();

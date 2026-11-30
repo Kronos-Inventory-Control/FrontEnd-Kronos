@@ -1,3 +1,6 @@
+/**
+ * Menú lateral del proveedor · accesos a sus órdenes y garantías.
+ */
 import { NavLink } from "react-router-dom";
 
 export default function Proveedorsidebar() {

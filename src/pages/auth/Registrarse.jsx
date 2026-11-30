@@ -1,3 +1,6 @@
+/**
+ * Registro · crea una cuenta de cliente.
+ */
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
@@ -5,16 +8,7 @@ import logoImg from "../../assets/img/logo.png";
 import { useAuth } from "../../context/AuthContext";
 import "../../assets/css/M_index.css";
 
-/**
- * Registro real (Supabase Auth + tabla `perfiles`) migrado desde el
- * proyecto de referencia, donde `handleSubmit` estaba vacío.
- *
- * Todo usuario que se registra aquí queda con rol "cliente" (es el
- * formulario público de "Regístrate para comprar"); los roles jefe /
- * administrador / empleado se asignan manualmente desde Supabase, no
- * desde este formulario público.
- */
-export default function Registrarse({ abierto = true, alCerrar }) {
+export default function Registrarse({ abierto = true, alCerrar, alRegistrar }) {
   const { registrarse } = useAuth();
   const navigate = useNavigate();
 
@@ -79,8 +73,9 @@ export default function Registrarse({ abierto = true, alCerrar }) {
         confirmButtonColor: "#E8600C",
         confirmButtonText: "Entendido",
       }).then(() => {
-        cerrar();
-        navigate("/login");
+        // Cuenta creada: vuelve a la vista principal y abre el inicio de sesión (sin pasar por /login).
+        if (alRegistrar) alRegistrar();
+        else navigate("/", { replace: true, state: { abrirLogin: true } });
       });
     } catch (error) {
       Swal.fire({
