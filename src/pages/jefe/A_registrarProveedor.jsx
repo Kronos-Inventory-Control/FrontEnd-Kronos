@@ -154,7 +154,7 @@ function A_registrarProveedor() {
         <div className="cabecera-tabla">
           <div className="tituloProveedores">
             <h1><i className="bi bi-person-plus-fill"></i> Proveedores</h1>
-            <p>Gestion de proveedores CRUD</p>
+            <p>Administra, actualiza y consulta el directorio de proveedores.</p>
           </div>
         </div>
 
@@ -175,7 +175,7 @@ function A_registrarProveedor() {
 
         <div className="btn-añadir">
           <button className="btn btn-guardarPv" data-bs-toggle="modal" data-bs-target="#modalUsuario" onClick={abrirNuevo}>
-            <i className="bi bi-plus"></i> Añadir
+            <i className="bi bi-plus-lg"></i> Nuevo proveedor
           </button>
         </div>
 

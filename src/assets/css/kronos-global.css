@@ -177,7 +177,22 @@ body > .contenedor > .d-flex > aside,
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25) !important;
     overflow-y: auto !important;
     align-self: flex-start !important;
-    min-height: 120vh !important;
+   
+}
+/* Sidebar fijo al hacer scroll (solo escritorio; en móvil panel-base lo maneja como menú deslizable) */
+@media (min-width: 769px) {
+    body > .contenedor > aside,
+    body > .contenedor > .d-flex > aside,
+    .contenedor aside,
+    #kronos-shell-panel aside {
+        position: sticky !important;
+        top: 12px !important;
+        height: calc(100vh - 24px) !important;
+        min-height: 0 !important;      /* anula el 500vh de panel-base y el 120vh */
+        max-height: calc(100vh - 24px) !important;
+        overflow-y: auto !important;   /* scroll interno si el menú es largo */
+        scrollbar-width: thin;
+    }
 }
 
 body > .contenedor > main, .dashboard-main, main {

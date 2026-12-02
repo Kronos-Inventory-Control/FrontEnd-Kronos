@@ -19,6 +19,7 @@ export default function Proveedorheader() {
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", tema);
+    document.documentElement.setAttribute("data-bs-theme", tema);
     localStorage.setItem(CLAVE_TEMA, tema);
   }, [tema]);
 

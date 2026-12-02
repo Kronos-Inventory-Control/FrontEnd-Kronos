@@ -8,9 +8,10 @@ import "../assets/css/experiencia-compra.css";
  * Props: productos [{ id, nombre, categoria, spec, precio, precioAntes, stock, etiqueta, imagen }],
  *        onAgregar(producto, elementoOrigen) (el origen sirve para animar el vuelo al carrito),
  *        agregadoId (id del último producto agregado, para mostrar «✓ Agregado»),
- *        cargando (muestra tarjetas «esqueleto» mientras llega el catálogo).
+ *        cargando (muestra tarjetas «esqueleto» mientras llega el catálogo),
+ *        titulo (opcional: nombre de la categoría; se muestra sobre el contador).
  */
-export default function CarruselProductos({ productos = [], onAgregar, agregadoId, cargando = false }) {
+export default function CarruselProductos({ productos = [], onAgregar, agregadoId, cargando = false, titulo }) {
   const pistaRef = useRef(null);
   const [bordes, setBordes] = useState({ inicio: true, fin: true });
 
@@ -53,9 +54,12 @@ export default function CarruselProductos({ productos = [], onAgregar, agregadoI
   return (
     <div className="carrusel-productos">
       <div className="carrusel-productos__barra">
-        <span className="carrusel-productos__contador">
-          {productos.length} {productos.length === 1 ? "producto" : "productos"}
-        </span>
+        <div className="carrusel-productos__titulos">
+          {titulo && <h3 className="carrusel-productos__categoria">{titulo}</h3>}
+          <span className="carrusel-productos__contador">
+            {productos.length} {productos.length === 1 ? "producto" : "productos"}
+          </span>
+        </div>
         <div className="carrusel-productos__controles">
           <button
             type="button"
@@ -80,11 +84,11 @@ export default function CarruselProductos({ productos = [], onAgregar, agregadoI
 
       <div
         className="carrusel-productos__pista"
-        id="grillaProductos"
+        id={titulo ? undefined : "grillaProductos"}
         ref={pistaRef}
         onScroll={actualizarBordes}
         tabIndex={0}
-        aria-label="Carrusel de productos"
+        aria-label={titulo ? `Productos de ${titulo}` : "Carrusel de productos"}
       >
         {productos.map((p) => (
           <article key={p.id} className="tarjeta-producto">

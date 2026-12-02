@@ -23,6 +23,7 @@ function Navbar({ nombreUsuario }) {
   // el script inline de <head> + tema-global.js en el HTML original.
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", tema);
+    document.documentElement.setAttribute("data-bs-theme", tema);
     localStorage.setItem(CLAVE_TEMA, tema);
   }, [tema]);
 
@@ -31,7 +32,7 @@ function Navbar({ nombreUsuario }) {
   };
 
   return (
-    <header>
+    <header className="panel-header">
       <button
         type="button"
         className="nombreUsuario"
@@ -39,28 +40,42 @@ function Navbar({ nombreUsuario }) {
         onClick={() => setPerfilAbierto(true)}
         style={{ background: "none", border: 0, cursor: "pointer", font: "inherit" }}
       >
-        <i className="bi bi-person-circle"></i>
-        <span className="d-none d-md-inline text-white fw-bold">{nombreMostrado}</span>
+        <span className="panel-header__avatar" aria-hidden="true"><i className="bi bi-person-circle"></i></span>
+        <span className="d-none d-md-flex panel-header__user-copy" style={{ textAlign: "left" }}>
+          <small>Centro de control</small>
+          <strong>{nombreMostrado}</strong>
+        </span>
       </button>
 
-      <Link to="/jefe/panel">
+      <Link to="/jefe/panel" className="panel-header__brand" aria-label="Kronos, panel de control">
         <img src={logo} alt="Logo Kronos" className="logo-header" />
+        <span className="d-none d-lg-flex">
+          <b>Kronos</b>
+          <small>Control de inventario</small>
+        </span>
       </Link>
 
-      <button
-        className="btn-theme-toggle"
-        id="btnToggleTheme"
-        type="button"
-        title="Cambiar Tema"
-        onClick={alternarTema}
-      >
-        <i className={`bi ${tema === "dark" ? "bi-sun-fill" : "bi-moon-fill"}`} id="iconTheme"></i>
-      </button>
-
-      <div className="cerrarSesion">
-        <button type="button" id="btnSalir" title="Cerrar Sesión" onClick={cerrarSesion}>
-          <i className="bi bi-box-arrow-right"></i>
+      <div className="panel-header__actions">
+        <button
+          className="btn-theme-toggle"
+          id="btnToggleTheme"
+          type="button"
+          title="Cambiar tema"
+          aria-label="Cambiar entre modo claro y oscuro"
+          onClick={alternarTema}
+        >
+          <i className={`bi ${tema === "dark" ? "bi-sun-fill" : "bi-moon-fill"}`} id="iconTheme"></i>
         </button>
+
+        <Link to="/" className="panel-header__store" title="Ver tienda">
+          <i className="bi bi-shop"></i><span className="d-none d-xl-inline">Ver tienda</span>
+        </Link>
+
+        <div className="cerrarSesion">
+          <button type="button" id="btnSalir" title="Cerrar sesión" onClick={cerrarSesion}>
+            <span className="d-none d-xl-inline">Cerrar sesión</span><i className="bi bi-box-arrow-right"></i>
+          </button>
+        </div>
       </div>
       <ModalPerfil abierto={perfilAbierto} alCerrar={() => setPerfilAbierto(false)} />
     </header>

@@ -1,0 +1,204 @@
+/* ========================================================================
+   KRONOS · Acabado uniforme del panel administrativo
+   Se carga después de todos los estilos de vistas para normalizar formularios,
+   tablas, acciones y diálogos sin alterar la lógica de cada CRUD.
+   ======================================================================== */
+
+/* --- Espacio de trabajo del jefe --- */
+.contenedor > main {
+  min-height: calc(100vh - 80px);
+  padding: clamp(22px, 3vw, 42px) !important;
+  background:
+    radial-gradient(circle at 100% 0, color-mix(in srgb, var(--k-orange) 8%, transparent), transparent 28rem),
+    var(--k-bg);
+}
+
+.contenedor main :is(.dashboard-main, .panelTabla, .reportes-page) {
+  position: relative;
+}
+
+.contenedor main .cabecera-tabla,
+.contenedor main .content-header,
+.contenedor main .rep-header {
+  margin-bottom: 1.5rem !important;
+}
+
+.contenedor main .cabecera-tabla h1,
+.contenedor main .dashboard-main > .titulo,
+.contenedor main .rep-titulo,
+.contenedor main .titulo-panel {
+  letter-spacing: -.015em;
+}
+
+.contenedor main .tituloProveedores p,
+.contenedor main .cabecera-tabla p,
+.contenedor main .dashboard-main > .titulo + p,
+.admin-subtitle {
+  max-width: 68ch;
+  margin: .35rem 0 0;
+  color: var(--k-muted) !important;
+}
+
+/* --- Superficies de formularios, tablas y acciones --- */
+.contenedor main .panelTabla,
+.contenedor main .dashboard-card,
+.contenedor main .formulario,
+.contenedor main .tablaProductos,
+.contenedor main .table-responsive {
+  border: 1px solid var(--k-border) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, .07) !important;
+}
+
+html[data-theme="dark"] .contenedor main .panelTabla,
+html[data-theme="dark"] .contenedor main .dashboard-card,
+html[data-theme="dark"] .contenedor main .formulario,
+html[data-theme="dark"] .contenedor main .tablaProductos,
+html[data-theme="dark"] .contenedor main .table-responsive {
+  box-shadow: 0 16px 34px rgba(0, 0, 0, .22) !important;
+}
+
+.contenedor main .formulario {
+  padding: clamp(20px, 3vw, 32px) !important;
+}
+
+.contenedor main .form-label {
+  margin-bottom: .42rem;
+  color: var(--k-text) !important;
+  font-size: .82rem;
+  font-weight: 700;
+  letter-spacing: .015em;
+}
+
+.contenedor main .form-text { color: var(--k-muted) !important; }
+
+.contenedor main .form-control,
+.contenedor main .form-select {
+  min-height: 43px;
+  border-radius: 9px !important;
+}
+
+.contenedor main textarea.form-control { min-height: 112px; }
+
+.contenedor main .table-responsive { overflow: auto; }
+.contenedor main .table { margin-bottom: 0; }
+.contenedor main .table > :not(caption) > * > * { padding: .85rem .9rem; vertical-align: middle; }
+.contenedor main .table thead th {
+  font-size: .74rem;
+  font-weight: 700;
+  letter-spacing: .065em;
+  text-transform: uppercase;
+}
+
+/* Botones sobrios y consistentes, sin cambiar su función. */
+.contenedor main .btn,
+.contenedor main .confirmarRegistro,
+.contenedor main .cancelarSalida,
+.contenedor main .btn-guardar-modal,
+.contenedor main .btn-cerrar-modal,
+.contenedor main .gm-btn-secundario {
+  min-height: 39px;
+  border-radius: 8px !important;
+  font-weight: 700;
+  letter-spacing: .01em;
+  transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease, border-color .16s ease;
+}
+
+.contenedor main .btn:hover:not(:disabled),
+.contenedor main .confirmarRegistro:hover:not(:disabled),
+.contenedor main .cancelarSalida:hover:not(:disabled),
+.contenedor main .btn-guardar-modal:hover:not(:disabled),
+.contenedor main .btn-cerrar-modal:hover:not(:disabled),
+.contenedor main .gm-btn-secundario:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.contenedor main .btn-primary,
+.contenedor main .btn-naranja,
+.contenedor main .btn-guardarPv,
+.contenedor main .btn-guardarP,
+.contenedor main .confirmarRegistro,
+.contenedor main .btn-guardar-modal {
+  box-shadow: 0 7px 16px color-mix(in srgb, var(--k-orange) 22%, transparent);
+}
+
+.contenedor main .btn-outline-danger,
+.contenedor main .btn-eliminar,
+.contenedor main .btnEliminar { box-shadow: none; }
+
+.contenedor main .tabla-paginacion,
+.contenedor main .stock-paginacion { padding: 1rem 0 0; }
+
+/* --- Modales CRUD y diálogos de confirmación --- */
+.modal-backdrop.show {
+  opacity: 1 !important;
+  background: rgba(8, 10, 14, .62) !important;
+  -webkit-backdrop-filter: blur(6px) saturate(.85);
+  backdrop-filter: blur(6px) saturate(.85);
+}
+
+.modal.show .modal-dialog {
+  animation: kr-modal-enter .2s cubic-bezier(.2, .8, .2, 1);
+}
+
+@keyframes kr-modal-enter {
+  from { opacity: 0; transform: translateY(12px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.modal .modal-content {
+  overflow: hidden;
+  border: 1px solid var(--k-border) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, .38) !important;
+}
+
+.modal .modal-header {
+  min-height: 68px;
+  padding: 1rem 1.35rem;
+  background: linear-gradient(112deg, var(--k-header), var(--k-aside)) !important;
+  border-bottom: 3px solid var(--k-orange) !important;
+  color: #fff !important;
+}
+
+.modal .modal-header :is(h1, h2, h3, h4, h5, h6, .modal-title, .modal-tittle) {
+  color: #fff !important;
+  font-family: "Oswald", system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: .015em;
+}
+
+.modal .modal-body { padding: clamp(1.15rem, 3vw, 1.65rem) !important; }
+.modal .modal-footer {
+  gap: .65rem;
+  padding: .9rem 1.35rem;
+  background: var(--k-surface) !important;
+  border-top: 1px solid var(--k-border) !important;
+}
+
+.modal .btn-close { filter: invert(1) grayscale(1) brightness(2); opacity: .82; }
+.modal .btn-close:hover { opacity: 1; }
+
+/* SweetAlert cubre eliminaciones y acciones que no usan Bootstrap. */
+.swal2-container.swal2-backdrop-show {
+  background: rgba(8, 10, 14, .58) !important;
+  -webkit-backdrop-filter: blur(6px) saturate(.85);
+  backdrop-filter: blur(6px) saturate(.85);
+}
+
+.swal2-popup {
+  border: 1px solid var(--k-border) !important;
+  border-radius: 16px !important;
+  background: var(--k-card) !important;
+  color: var(--k-text) !important;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, .38) !important;
+}
+
+.swal2-title, .swal2-html-container { color: var(--k-text) !important; }
+
+@media (max-width: 768px) {
+  .contenedor > main { padding: 20px 14px !important; }
+  .contenedor main .table > :not(caption) > * > * { padding: .72rem .68rem; }
+  .modal .modal-header { padding: .9rem 1rem; }
+  .modal .modal-footer { padding: .8rem 1rem; }
+}

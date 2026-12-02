@@ -76,7 +76,7 @@
   align-items: start;
 }
 
-.cp-side { display: flex; flex-direction: column; gap: 1rem; }
+.cp-side { display: flex; flex-direction: column; gap: 1rem; position: sticky; top: 84px; }
 .cp-side__menu { display: flex; flex-direction: column; gap: 0.5rem; }
 
 .cp-side__btn {
@@ -400,6 +400,7 @@
 /* ── RESPONSIVE ───────────────────────────────────────────────────────── */
 @media (max-width: 991px) {
   .cp-layout { grid-template-columns: 1fr; }
+  .cp-side { position: static; }
   .cp-side__menu { flex-direction: row; flex-wrap: wrap; }
   .cp-side__btn { width: auto; flex: 1 1 140px; }
 }

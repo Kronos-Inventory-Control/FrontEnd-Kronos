@@ -34,7 +34,8 @@ function iniciales(nombre, apellido) {
 
 export default function ModalPerfil({ abierto, alCerrar }) {
   const navigate = useNavigate();
-  const { usuario, perfil, recargarPerfil, cerrarSesion } = useAuth();
+  const { usuario, perfil, recargarPerfil, cerrarSesion, eliminarCuenta } = useAuth();
+  const [eliminando, setEliminando] = useState(false);
   const [form, setForm] = useState(CAMPOS_INICIALES);
   const [guardando, setGuardando] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
@@ -158,6 +159,44 @@ export default function ModalPerfil({ abierto, alCerrar }) {
       Swal.fire({ icon: "error", title: "No se pudo desactivar", text: error.message, confirmButtonColor: "#E8600C" });
     } finally {
       setDesactivando(false);
+    }
+  };
+
+  // Solo clientes: elimina (anonimiza) la cuenta con DELETE /auth/me.
+  const eliminar = async () => {
+    const { isConfirmed, value: clave } = await Swal.fire({
+      icon: "warning",
+      title: "¿Eliminar tu cuenta?",
+      html:
+        "Esta acción es <b>permanente</b>: perderás el acceso y se borrarán tus datos personales. " +
+        "Tu historial de compras se conserva sin identificarte.<br>Para confirmar, escribe tu contraseña.",
+      input: "password",
+      inputPlaceholder: "Tu contraseña",
+      inputAttributes: { autocomplete: "current-password" },
+      showCancelButton: true,
+      confirmButtonText: "Sí, eliminar mi cuenta",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#dc3545",
+      cancelButtonColor: "#6C7278",
+      inputValidator: (valor) => (!valor ? "Debes escribir tu contraseña." : undefined),
+    });
+    if (!isConfirmed) return;
+
+    setEliminando(true);
+    try {
+      await eliminarCuenta(clave);
+      alCerrar();
+      await Swal.fire({
+        icon: "success",
+        title: "Cuenta eliminada",
+        text: "Tu cuenta se eliminó correctamente.",
+        confirmButtonColor: "#E8600C",
+      });
+      navigate("/", { replace: true });
+    } catch (error) {
+      Swal.fire({ icon: "error", title: "No se pudo eliminar la cuenta", text: error.message, confirmButtonColor: "#E8600C" });
+    } finally {
+      setEliminando(false);
     }
   };
 
@@ -300,6 +339,11 @@ export default function ModalPerfil({ abierto, alCerrar }) {
               <button type="button" className="kp-btn kp-btn--peligro-suave" onClick={() => setConfirmando(true)}>
                 Desactivar mi cuenta
               </button>
+              {perfil?.rol === "cliente" && (
+                <button type="button" className="kp-btn kp-btn--peligro" onClick={eliminar} disabled={eliminando}>
+                  {eliminando ? "Eliminando…" : "Eliminar mi cuenta"}
+                </button>
+              )}
             </div>
           ) : (
             <form className="kp-confirmar" onSubmit={desactivar}>

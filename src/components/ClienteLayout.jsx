@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import logoImg from "../assets/img/logo.png";
 import useCerrarSesion from "../hooks/useCerrarSesion";
+import ModalPerfil from "./ModalPerfil";
 import "../assets/css/cliente-portal.css";
 
 /**
@@ -23,6 +24,7 @@ const MENU = [
 export default function ClienteLayout({ activo, children }) {
   const navigate = useNavigate();
   const cerrarSesion = useCerrarSesion();
+  const [perfilAbierto, setPerfilAbierto] = useState(false);
   const [tema, setTema] = useState(() => {
     try {
       return localStorage.getItem("kronos-theme") || "dark";
@@ -34,6 +36,7 @@ export default function ClienteLayout({ activo, children }) {
   // El tema se aplica al abrir la página (antes solo lo hacía la tienda).
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", tema);
+    document.documentElement.setAttribute("data-bs-theme", tema);
     try {
       localStorage.setItem("kronos-theme", tema);
     } catch {
@@ -61,9 +64,19 @@ export default function ClienteLayout({ activo, children }) {
               type="button"
               className="cp-icon-btn"
               title="Cambiar tema"
+              aria-label="Cambiar entre modo claro y oscuro"
               onClick={() => setTema((t) => (t === "dark" ? "light" : "dark"))}
             >
               <i className={`bi ${tema === "dark" ? "bi-moon" : "bi-sun"}`}></i>
+            </button>
+            <button
+              type="button"
+              className="cp-icon-btn"
+              title="Mi perfil"
+              aria-label="Abrir mi perfil"
+              onClick={() => setPerfilAbierto(true)}
+            >
+              <i className="bi bi-person-gear"></i>
             </button>
             <button type="button" className="cp-icon-btn" title="Volver a la tienda" onClick={() => navigate("/")}>
               <i className="bi bi-shop"></i>
@@ -101,6 +114,8 @@ export default function ClienteLayout({ activo, children }) {
 
         <div className="cp-panel">{children}</div>
       </div>
+
+      <ModalPerfil abierto={perfilAbierto} alCerrar={() => setPerfilAbierto(false)} />
     </div>
   );
 }

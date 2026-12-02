@@ -91,6 +91,16 @@ export function restablecerPasswordApi(token, nueva) {
   });
 }
 
+/**
+ * Elimina la cuenta de CLIENTE de quien tiene la sesión abierta.
+ *   DELETE /auth/me {password} -> 204
+ * El backend inhabilita y anonimiza la cuenta (conserva pedidos y garantías
+ * como historial) y revoca todas sus sesiones.
+ */
+export function eliminarCuentaApi(password) {
+  return apiFetch("/auth/me", { metodo: "DELETE", cuerpo: { password } });
+}
+
 /** Desactiva la cuenta de quien tiene la sesión abierta (cualquier rol). Pide la contraseña. */
 export function desactivarCuentaApi(password) {
   return apiFetch("/auth/deactivate-account", { metodo: "POST", cuerpo: { password } });

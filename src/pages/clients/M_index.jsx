@@ -180,7 +180,13 @@ export default function M_index() {
       }),
     [productosDB]
   );
+  const categoriasCatalogo = useMemo(
+    () => [...new Set(catalogo.map((producto) => producto.categoria).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, "es")),
+    [catalogo]
+  );
   const { usuario, perfil, rol, cerrarSesion } = useAuth();
+  const esPersonalInterno = rol === "jefe" || rol === "administrador";
   const [tema, setTema] = useState(() => localStorage.getItem("kronos-theme") || "dark");
   const [modalLoginAbierto, setModalLoginAbierto] = useState(!!location.state?.abrirLogin);
   const [modalRegistroAbierto, setModalRegistroAbierto] = useState(false);
@@ -190,6 +196,7 @@ export default function M_index() {
   const [menuMovilAbierto, setMenuMovilAbierto] = useState(false);
 
   const [filtroActivo, setFiltroActivo] = useState('todos');
+  const [categoriaActiva, setCategoriaActiva] = useState('todos');
   const [carruselIndex, setCarruselIndex] = useState(0);
   const [carrito, setCarrito] = useState([]);
   const [busquedaCatalogo, setBusquedaCatalogo] = useState('');
@@ -218,6 +225,7 @@ export default function M_index() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', tema);
+    document.documentElement.setAttribute('data-bs-theme', tema);
     localStorage.setItem('kronos-theme', tema);
   }, [tema]);
 
@@ -500,12 +508,24 @@ export default function M_index() {
   };
 
   const productosFiltrados = catalogo.filter((producto) => {
-    const coincideBusqueda = producto.nombre.toLowerCase().includes(busquedaCatalogo.trim().toLowerCase());
+    const termino = busquedaCatalogo.trim().toLowerCase();
+    const coincideBusqueda = `${producto.nombre} ${producto.categoria}`.toLowerCase().includes(termino);
     if (!coincideBusqueda) return false;
+    if (categoriaActiva !== 'todos' && normalizarNombre(producto.categoria) !== normalizarNombre(categoriaActiva)) return false;
     if (filtroActivo === 'oferta') return producto.estado === 'oferta';
     if (filtroActivo === 'destacado') return producto.estado === 'destacado';
     return true;
   });
+
+  // Un carrusel por categoría (ordenadas alfabéticamente).
+  const productosPorCategoria = useMemo(() => {
+    const grupos = productosFiltrados.reduce((acumulado, producto) => {
+      const categoria = producto.categoria || "Sin categoría";
+      (acumulado[categoria] ||= []).push(producto);
+      return acumulado;
+    }, {});
+    return Object.entries(grupos).sort(([a], [b]) => a.localeCompare(b, "es"));
+  }, [productosFiltrados]);
 
   return (
     <>
@@ -569,6 +589,16 @@ export default function M_index() {
               >
                 {tema === 'dark' ? <IconMoon size={18} /> : <IconSun size={18} />}
               </button>
+
+              {esPersonalInterno && (
+                <button
+                  className="btn-panel-control"
+                  type="button"
+                  onClick={() => navigate("/jefe/panel")}
+                >
+                  <IconPanel size={16} /> <span>Volver al panel</span>
+                </button>
+              )}
 
               <button
                 className="btn-icono btn-icono--cuenta"
@@ -642,6 +672,15 @@ export default function M_index() {
 
       {/* MENÚ MÓVIL */}
       <div className={`menu-movil ${menuMovilAbierto ? 'activo' : ''}`}>
+        {esPersonalInterno && (
+          <button
+            type="button"
+            className="menu-movil__accion"
+            onClick={() => { navigate("/jefe/panel"); setMenuMovilAbierto(false); }}
+          >
+            <IconPanel size={16} /> Volver al panel de control
+          </button>
+        )}
         <button
           type="button"
           className="menu-movil__accion"
@@ -774,8 +813,18 @@ export default function M_index() {
             </dl>
           </div>
 
-          <div className="hero__panel">
-            <img src={SetbrocasImg} alt="Juego de herramientas Pretul de 83 piezas" />
+          <div className="hero__insight" aria-label="Estado del catálogo Kronos">
+            <div className="hero__insight-orbita" aria-hidden="true"><IconBolt size={26} /></div>
+            <p className="hero__insight-kicker"><span></span> Catálogo conectado</p>
+            <strong>{catalogo.length || "—"}</strong>
+            <p className="hero__insight-titulo">referencias disponibles ahora</p>
+            <div className="hero__insight-datos">
+              <div><b>{categoriasCatalogo.length || "—"}</b><span>categorías</span></div>
+              <div><b>{catalogo.filter((producto) => producto.stock > 0).length || "—"}</b><span>con stock</span></div>
+            </div>
+            <button type="button" onClick={() => document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" })}>
+              Explorar por categoría <IconArrowRight size={15} />
+            </button>
           </div>
         </section>
 
@@ -847,11 +896,33 @@ export default function M_index() {
               </button>
             </div>
 
+            <div className="filtros-categoria" role="tablist" aria-label="Filtrar productos por categoría">
+              <span><IconTags size={15} /> Categorías</span>
+              <button
+                type="button"
+                className={categoriaActiva === 'todos' ? 'filtro-categoria--activo' : ''}
+                onClick={() => setCategoriaActiva('todos')}
+              >
+                Todas
+              </button>
+              {categoriasCatalogo.map((categoria) => (
+                <button
+                  type="button"
+                  key={categoria}
+                  className={categoriaActiva === categoria ? 'filtro-categoria--activo' : ''}
+                  onClick={() => setCategoriaActiva(categoria)}
+                >
+                  {categoria}
+                </button>
+              ))}
+            </div>
+
             <div className="encabezado-seccion" id="catalogo">
               <h2>
                 {filtroActivo === 'todos' && 'Productos nuevos'}
                 {filtroActivo === 'oferta' && 'Productos en oferta'}
                 {filtroActivo === 'destacado' && 'Productos destacados'}
+                {categoriaActiva !== 'todos' && ` · ${categoriaActiva}`}
               </h2>
               <span className="linea"></span>
             </div>
@@ -872,12 +943,23 @@ export default function M_index() {
                 onAccion={busquedaCatalogo ? () => setBusquedaCatalogo("") : undefined}
               />
             )}
-            <CarruselProductos
-              productos={productosFiltrados}
-              onAgregar={agregarAlCarrito}
-              agregadoId={agregadoId}
-              cargando={cargandoCatalogo && catalogo.length === 0}
-            />
+            {cargandoCatalogo && catalogo.length === 0 ? (
+              <CarruselProductos cargando productos={[]} />
+            ) : (
+              productosFiltrados.length > 0 && (
+                <div className="catalogo-por-categoria">
+                  {productosPorCategoria.map(([categoria, productos]) => (
+                    <CarruselProductos
+                      key={categoria}
+                      titulo={categoria}
+                      productos={productos}
+                      onAgregar={agregarAlCarrito}
+                      agregadoId={agregadoId}
+                    />
+                  ))}
+                </div>
+              )
+            )}
               {/* FRANJA DE CONFIANZA */}
               <section className="franja-confianza">
                 <div>
@@ -1311,6 +1393,14 @@ function IconX({ size = 16 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+    </svg>
+  );
+}
+
+function IconPanel({ size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 16v-4M12 16V8M17 16v-6"/>
     </svg>
   );
 }

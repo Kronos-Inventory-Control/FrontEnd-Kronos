@@ -6,7 +6,7 @@ import {
   obtenerToken,
   registrarAlSesionInvalida,
 } from "../api/client";
-import { loginApi, logoutApi, perfilApi, registrarApi } from "../api/authApi";
+import { eliminarCuentaApi, loginApi, logoutApi, perfilApi, registrarApi } from "../api/authApi";
 import { rolDesdeId } from "../api/roles";
 
 const AuthContext = createContext(undefined);
@@ -143,6 +143,12 @@ export function AuthProvider({ children }) {
     }
   };
 
+  // Elimina la cuenta de cliente en el backend (pide la contraseña) y cierra la sesión local.
+  const eliminarCuenta = async (password) => {
+    await eliminarCuentaApi(password);
+    limpiarSesion();
+  };
+
   // Refresca el perfil en memoria (p. ej. tras editarlo en "Mi perfil").
   const recargarPerfil = async () => {
     if (!obtenerToken()) return;
@@ -163,6 +169,7 @@ export function AuthProvider({ children }) {
       iniciarSesion,
       registrarse,
       cerrarSesion,
+      eliminarCuenta,
       recargarPerfil,
     }),
     [usuario, perfil, cargandoSesion]

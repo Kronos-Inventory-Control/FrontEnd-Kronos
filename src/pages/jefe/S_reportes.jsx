@@ -95,7 +95,7 @@ const valorCelda = (columna, valor) => {
   }
 };
 
-// Valor para el CSV (números reales para que Excel pueda sumarlos)
+// Valor de celda para Excel: conserva los números para que se puedan sumar.
 const valorCSV = (columna, valor) => {
   switch (columna.tipo) {
     case "moneda":
@@ -346,92 +346,85 @@ function construirReporte({ clave, categoria, desde, hasta, productos, movimient
 
 /* ----------------------------- exportaciones ----------------------------- */
 
-function descargarCSV(reporte, titulo, archivo) {
-  const escapar = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const fila = (celdas) => celdas.map(escapar).join(";");
-
-  const lineas = [
-    fila([titulo]),
-    fila([`Generado: ${new Date().toLocaleString("es-CO")}`]),
-    "",
-    ...reporte.resumen.map((r) => fila([r.etiqueta, r.valor])),
-    "",
-    fila(reporte.columnas.map((c) => c.etiqueta)),
-    ...reporte.filas.map((f) => fila(reporte.columnas.map((c) => valorCSV(c, f[c.clave])))),
-  ];
-
-  // ﻿ = BOM para que Excel respete tildes y la ñ
-  const blob = new Blob(["﻿" + lineas.join("\r\n")], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const enlace = document.createElement("a");
-  enlace.href = url;
-  enlace.download = archivo;
-  document.body.appendChild(enlace);
-  enlace.click();
-  document.body.removeChild(enlace);
-  URL.revokeObjectURL(url);
-}
-
-function imprimirReporte(reporte, titulo, subtitulo) {
-  const esc = (s) =>
-    String(s ?? "")
+function descargarExcel(reporte, titulo, archivo) {
+  try {
+    const filas = [
+      [titulo],
+      [`Generado: ${new Date().toLocaleString("es-CO")}`],
+      [],
+      ...reporte.resumen.map((r) => [r.etiqueta, r.valor]),
+      [],
+      reporte.columnas.map((c) => c.etiqueta),
+      ...reporte.filas.map((f) => reporte.columnas.map((c) => valorCSV(c, f[c.clave]))),
+    ];
+    // SpreadsheetML 2003 es un libro de Excel real, compatible con Excel,
+    // LibreOffice y Numbers. Se genera directamente para no cargar una
+    // dependencia de terceros solo para exportar una tabla.
+    const esc = (valor) => String(valor ?? "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-
-  const ventana = window.open("", "_blank");
-  if (!ventana) {
+      .replace(/\"/g, "&quot;");
+    const celda = (valor) => {
+      const numero = typeof valor === "number" && Number.isFinite(valor);
+      return `<Cell><Data ss:Type="${numero ? "Number" : "String"}">${esc(valor)}</Data></Cell>`;
+    };
+    const libro = `<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+  <Worksheet ss:Name="Reporte"><Table>${filas.map((fila) => `<Row>${fila.map(celda).join("")}</Row>`).join("")}</Table></Worksheet>
+</Workbook>`;
+    const blob = new Blob([libro], { type: "application/vnd.ms-excel;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement("a");
+    enlace.href = url;
+    enlace.download = archivo;
+    document.body.appendChild(enlace);
+    enlace.click();
+    document.body.removeChild(enlace);
+    URL.revokeObjectURL(url);
+  } catch (error) {
     Swal.fire({
-      icon: "info",
-      title: "Ventana bloqueada",
-      text: "Permite las ventanas emergentes para este sitio e inténtalo de nuevo.",
+      icon: "error",
+      title: "No se pudo crear el Excel",
+      text: error?.message || "Inténtalo nuevamente.",
       confirmButtonColor: "#E8600C",
     });
-    return;
   }
+}
 
-  const numerica = (c) => ["numero", "moneda", "porcentaje"].includes(c.tipo);
-  const encabezado = reporte.columnas
-    .map((c) => `<th class="${numerica(c) ? "n" : ""}">${esc(c.etiqueta)}</th>`)
-    .join("");
-  const cuerpo = reporte.filas
-    .map(
-      (f) =>
-        `<tr>${reporte.columnas
-          .map((c) => `<td class="${numerica(c) ? "n" : ""}">${esc(valorCelda(c, f[c.clave]))}</td>`)
-          .join("")}</tr>`
-    )
-    .join("");
-  const resumen = reporte.resumen
-    .map((r) => `<div class="r"><span>${esc(r.etiqueta)}</span><strong>${esc(r.valor)}</strong></div>`)
-    .join("");
-
-  ventana.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8">
-<title>${esc(titulo)}</title>
-<style>
-  body{font-family:Arial,Helvetica,sans-serif;color:#1f2937;margin:28px}
-  h1{margin:0 0 4px;font-size:22px;color:#E8600C}
-  p{margin:0 0 16px;color:#6b7280;font-size:12px}
-  .res{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
-  .r{border:1px solid #e5e7eb;border-radius:8px;padding:8px 12px;min-width:140px}
-  .r span{display:block;font-size:11px;color:#6b7280}
-  .r strong{font-size:15px}
-  table{width:100%;border-collapse:collapse;font-size:12px}
-  th{background:#1c1d20;color:#fff;text-align:left;padding:7px 8px}
-  td{padding:6px 8px;border-bottom:1px solid #e5e7eb}
-  .n{text-align:right}
-  tr:nth-child(even) td{background:#f9fafb}
-  @media print{body{margin:12px}}
-</style></head><body>
-<h1>${esc(titulo)}</h1>
-<p>${esc(subtitulo)}</p>
-<div class="res">${resumen}</div>
-<table><thead><tr>${encabezado}</tr></thead><tbody>${cuerpo}</tbody></table>
-</body></html>`);
-  ventana.document.close();
-  ventana.focus();
-  setTimeout(() => ventana.print(), 300);
+async function descargarPDF(reporte, titulo, subtitulo, archivo) {
+  try {
+    // Igual que Excel, el generador se descarga bajo demanda.
+    const [{ jsPDF }, autoTableModule] = await Promise.all([
+      import("jspdf"),
+      import("jspdf-autotable"),
+    ]);
+    const autoTable = autoTableModule.default || autoTableModule.autoTable;
+    const pdf = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+    pdf.setFontSize(18);
+    pdf.setTextColor(232, 96, 12);
+    pdf.text(titulo, 36, 42);
+    pdf.setFontSize(10);
+    pdf.setTextColor(80, 80, 80);
+    pdf.text(subtitulo, 36, 60);
+    pdf.text(`Generado: ${new Date().toLocaleString("es-CO")}`, 36, 76);
+    autoTable(pdf, {
+      startY: 94,
+      head: [reporte.columnas.map((c) => c.etiqueta)],
+      body: reporte.filas.map((f) => reporte.columnas.map((c) => valorCelda(c, f[c.clave]))),
+      styles: { fontSize: 8, cellPadding: 4 },
+      headStyles: { fillColor: [28, 29, 32] },
+      margin: { left: 28, right: 28 },
+    });
+    pdf.save(archivo);
+  } catch (error) {
+    Swal.fire({
+      icon: "error",
+      title: "No se pudo crear el PDF",
+      text: error?.message || "Inténtalo nuevamente.",
+      confirmButtonColor: "#E8600C",
+    });
+  }
 }
 
 /* -------------------------------- componente -------------------------------- */
@@ -502,7 +495,7 @@ function S_reportes() {
     `Categoría: ${categoria || TODAS}` +
     (clave === "movimientos" ? ` · Del ${desde || "inicio"} al ${hasta || "hoy"}` : "") +
     ` · Generado: ${new Date().toLocaleString("es-CO")}`;
-  const nombreArchivo = `reporte-${clave}-${aFechaLocal(new Date())}.csv`;
+  const nombreArchivo = `reporte-${clave}-${aFechaLocal(new Date())}.xls`;
 
   const irAlGenerador = () =>
     generadorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -608,7 +601,7 @@ function S_reportes() {
     if (!p) return avisoSinDatos();
     const tipo = TIPOS.find((t) => t.clave === p.clave);
     const reconstruido = construirReporte({ ...p, productos, movimientos });
-    descargarCSV(reconstruido, `${tipo.etiqueta} · ${r.categoria}`, `reporte-${p.clave}-${aFechaLocal(new Date())}.csv`);
+    descargarExcel(reconstruido, `${tipo.etiqueta} · ${r.categoria}`, `reporte-${p.clave}-${aFechaLocal(new Date())}.xls`);
   };
 
   const eliminarReporte = (id) => {
@@ -754,18 +747,18 @@ function S_reportes() {
                 <button
                   type="button"
                   className="btn btn-rep-sec"
-                  onClick={() => descargarCSV(reporte, `${titulo} · ${categoria || TODAS}`, nombreArchivo)}
+                  onClick={() => descargarExcel(reporte, `${titulo} · ${categoria || TODAS}`, nombreArchivo)}
                   disabled={reporte.registros === 0}
                 >
-                  <i className="bi bi-file-earmark-spreadsheet"></i> CSV / Excel
+                  <i className="bi bi-file-earmark-spreadsheet"></i> Descargar Excel
                 </button>
                 <button
                   type="button"
                   className="btn btn-rep-sec"
-                  onClick={() => imprimirReporte(reporte, titulo, subtitulo)}
+                  onClick={() => descargarPDF(reporte, titulo, subtitulo, nombreArchivo.replace(/\.xls$/i, ".pdf"))}
                   disabled={reporte.registros === 0}
                 >
-                  <i className="bi bi-printer"></i> Imprimir / PDF
+                  <i className="bi bi-file-earmark-pdf"></i> Descargar PDF
                 </button>
               </div>
             </div>
@@ -883,7 +876,7 @@ function S_reportes() {
                       <button type="button" className="btn btn-rep-icono" title="Ver en el generador" onClick={() => verReporte(r)}>
                         <i className="bi bi-eye"></i>
                       </button>{" "}
-                      <button type="button" className="btn btn-rep-icono" title={r.tipo === "Materiales Críticos" ? `Descargar ${r.categoria === "excel" ? "Excel" : "PDF"}` : "Descargar CSV"} onClick={() => descargarGuardado(r)}>
+                      <button type="button" className="btn btn-rep-icono" title={r.tipo === "Materiales Críticos" ? `Descargar ${r.categoria === "excel" ? "Excel" : "PDF"}` : "Descargar Excel"} onClick={() => descargarGuardado(r)}>
                         <i className="bi bi-download"></i>
                       </button>{" "}
                       <button type="button" className="btn btn-eliminar btn-sm" title="Eliminar" onClick={() => eliminarReporte(r.id)}>

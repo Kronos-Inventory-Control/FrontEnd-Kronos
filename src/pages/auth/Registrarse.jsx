@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import logoImg from "../../assets/img/logo.png";
+import fondoIndex from "../../assets/img/Fondoindex.png";
 import { useAuth } from "../../context/AuthContext";
 import "../../assets/css/M_index.css";
 
@@ -146,16 +147,7 @@ export default function Registrarse({ abierto = true, alCerrar, alRegistrar }) {
   if (alCerrar) return contenido;
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "var(--bg, #15171B)",
-        padding: "24px 0",
-      }}
-    >
+    <div className="pantalla-acceso" style={{ "--acceso-fondo": `url(${fondoIndex})` }}>
       {contenido}
     </div>
   );

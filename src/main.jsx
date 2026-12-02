@@ -13,6 +13,7 @@ import "bootstrap"; // JS de Bootstrap (una sola copia, la misma que usan `impor
 import "./assets/css/index.css";
 import "./assets/css/ui-fixes.css";
 import './assets/css/kronos-theme-fix.css';
+import './assets/css/kronos-admin-polish.css';
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
