@@ -6,6 +6,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import '../../assets/css/M_index.css';
 import { suscribirCambios } from '../../api/cambios';
 import CarruselProductos from '../../components/CarruselProductos';
+import CarruselHero from '../../components/CarruselHero';
 import EstadoVacio from '../../components/EstadoVacio';
 import ModalPedidoConfirmado from '../../components/ModalPedidoConfirmado';
 import { volarAlCarrito } from '../../utils/animaciones';
@@ -185,6 +186,11 @@ export default function M_index() {
       .sort((a, b) => a.localeCompare(b, "es")),
     [catalogo]
   );
+  // Productos del carrusel del hero: los que tienen stock (si no hay ninguno, se muestran todos), máx. 10.
+  const productosHero = useMemo(() => {
+    const conStock = catalogo.filter((producto) => producto.stock > 0);
+    return (conStock.length ? conStock : catalogo).slice(0, 10);
+  }, [catalogo]);
   const { usuario, perfil, rol, cerrarSesion } = useAuth();
   const esPersonalInterno = rol === "jefe" || rol === "administrador";
   const [tema, setTema] = useState(() => localStorage.getItem("kronos-theme") || "dark");
@@ -813,19 +819,13 @@ export default function M_index() {
             </dl>
           </div>
 
-          <div className="hero__insight" aria-label="Estado del catálogo Kronos">
-            <div className="hero__insight-orbita" aria-hidden="true"><IconBolt size={26} /></div>
-            <p className="hero__insight-kicker"><span></span> Catálogo conectado</p>
-            <strong>{catalogo.length || "—"}</strong>
-            <p className="hero__insight-titulo">referencias disponibles ahora</p>
-            <div className="hero__insight-datos">
-              <div><b>{categoriasCatalogo.length || "—"}</b><span>categorías</span></div>
-              <div><b>{catalogo.filter((producto) => producto.stock > 0).length || "—"}</b><span>con stock</span></div>
-            </div>
-            <button type="button" onClick={() => document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" })}>
-              Explorar por categoría <IconArrowRight size={15} />
-            </button>
-          </div>
+          <CarruselHero
+            productos={productosHero}
+            cargando={cargandoCatalogo}
+            agregadoId={agregadoId}
+            onAgregar={agregarAlCarrito}
+            onVerCatalogo={() => document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" })}
+          />
         </section>
 
         {/* LAYOUT TIENDA Y FILTROS */}
